@@ -7,6 +7,10 @@ import { NotesError, type NotesService } from "@victor/notes";
  * Web standards only (Request, Response, URL) — Bun is a choice made
  * elsewhere (the composition root); nothing here knows about Bun.
  * No domain rules live in this file: it maps, it does not decide.
+ *
+ * Even where to speak is not decided here: unexpected failures are
+ * handed to the caller's `log`. A sink (console, file, nowhere) is a
+ * choice the composition root makes, like storage and transport.
  */
 
 const JSON_HEADERS = { "content-type": "application/json" } as const;
@@ -55,62 +59,79 @@ function domainFailure(err: NotesError): Response {
   return json(err.toJSON(), status);
 }
 
-export async function handleNotes(
-  req: Request,
-  service: NotesService,
-  url: URL,
-): Promise<Response> {
-  const match = /^\/notes(?:\/([^/]+))?$/.exec(url.pathname);
-  if (!match) {
-    return json(
-      {
-        error: {
-          code: "UNKNOWN_PATH",
-          message: "unknown resource",
-          issues: [],
-        },
-      },
-      404,
-    );
-  }
+export interface NotesRoutes {
+  handle(req: Request, url: URL): Promise<Response>;
+}
 
-  const id = match[1];
-  try {
-    if (id === undefined) {
-      if (req.method === "GET") return json(await service.list());
-      if (req.method === "POST") {
-        const note = await service.create(await readBody(req));
-        return json(note, 201);
+export interface NotesRoutesOptions {
+  service: NotesService;
+  /** where unexpected failures go: the caller's choice, not the routes' */
+  log: (error: unknown) => void;
+}
+
+export function createNotesRoutes({
+  service,
+  log,
+}: NotesRoutesOptions): NotesRoutes {
+  return {
+    async handle(req, url) {
+      const match = /^\/notes(?:\/([^/]+))?$/.exec(url.pathname);
+      if (!match) {
+        return json(
+          {
+            error: {
+              code: "UNKNOWN_PATH",
+              message: "unknown resource",
+              issues: [],
+            },
+          },
+          404,
+        );
       }
-    } else {
-      if (req.method === "GET") return json(await service.get(id));
-      if (req.method === "PATCH") {
-        return json(await service.update(id, await readBody(req)));
+
+      const id = match[1];
+      try {
+        if (id === undefined) {
+          if (req.method === "GET") return json(await service.list());
+          if (req.method === "POST") {
+            const note = await service.create(await readBody(req));
+            return json(note, 201);
+          }
+        } else {
+          if (req.method === "GET") return json(await service.get(id));
+          if (req.method === "PATCH") {
+            return json(await service.update(id, await readBody(req)));
+          }
+          if (req.method === "DELETE") {
+            await service.delete(id);
+            return new Response(null, { status: 204 });
+          }
+        }
+        return json(
+          {
+            error: {
+              code: "METHOD_NOT_ALLOWED",
+              message: `no such route: ${req.method} ${url.pathname}`,
+              issues: [],
+            },
+          },
+          405,
+        );
+      } catch (err) {
+        if (err instanceof MalformedBodyError) return json(err.toJSON(), 400);
+        if (err instanceof NotesError) return domainFailure(err);
+        log(err);
+        return json(
+          {
+            error: {
+              code: "INTERNAL",
+              message: "unexpected failure",
+              issues: [],
+            },
+          },
+          500,
+        );
       }
-      if (req.method === "DELETE") {
-        await service.delete(id);
-        return new Response(null, { status: 204 });
-      }
-    }
-    return json(
-      {
-        error: {
-          code: "METHOD_NOT_ALLOWED",
-          message: `no such route: ${req.method} ${url.pathname}`,
-          issues: [],
-        },
-      },
-      405,
-    );
-  } catch (err) {
-    if (err instanceof MalformedBodyError) return json(err.toJSON(), 400);
-    if (err instanceof NotesError) return domainFailure(err);
-    console.error(err);
-    return json(
-      {
-        error: { code: "INTERNAL", message: "unexpected failure", issues: [] },
-      },
-      500,
-    );
-  }
+    },
+  };
 }

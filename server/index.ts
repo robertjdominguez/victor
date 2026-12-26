@@ -3,12 +3,14 @@ import {
   createNotesJsonStorage,
   createNotesMemoryStorage,
 } from "@victor/storage";
-import { handleNotes } from "./routes.ts";
+import { createNotesRoutes } from "./routes.ts";
 
 /**
  * The composition root: the single place where the choices are made.
  * The domain is wired to a storage (JSON-on-disk by default, memory on
- * request), and the result is exposed over HTTP through the routes.
+ * request), unexpected failures are given a sink (console today; a file
+ * or a logger would be the same one-line swap), and the result is
+ * exposed over HTTP through the routes.
  *
  * It returns the base URL: the one promise the server makes.
  */
@@ -29,9 +31,14 @@ export function createServer(options: ServerOptions = {}): string {
         : createNotesJsonStorage(options.dir ?? "notes"),
   });
 
+  const routes = createNotesRoutes({
+    service,
+    log: console.error, // the choice: where failures speak. Only here.
+  });
+
   const server = Bun.serve({
     port: options.port ?? 0,
-    fetch: (req) => handleNotes(req, service, new URL(req.url)),
+    fetch: (req) => routes.handle(req, new URL(req.url)),
   });
 
   return `http://localhost:${server.port}`;

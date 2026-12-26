@@ -2,8 +2,9 @@ import { beforeAll, afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { NoteSchema } from "@victor/notes";
+import { NoteSchema, type NotesService } from "@victor/notes";
 import { createServer } from "./index.ts";
+import { createNotesRoutes } from "./routes.ts";
 
 /**
  * HTTP tests: the domain as a machine sees it. Real Bun server, real JSON
@@ -134,6 +135,36 @@ describe("delete", () => {
       (await fetch(`${base}/notes/${made.id}`, { method: "DELETE" })).status,
     ).toBe(204);
     expect((await fetch(`${base}/notes/${made.id}`)).status).toBe(404);
+  });
+});
+
+describe("unexpected failures keep the contract and reach the caller", () => {
+  test("a 500 is the last resort, and it is reported where the caller chose", async () => {
+    const seen: unknown[] = [];
+    const boom = async () => {
+      throw new Error("storage on fire");
+    };
+    const broken: NotesService = {
+      list: boom,
+      get: boom,
+      create: boom,
+      update: boom,
+      delete: boom,
+    };
+    const routes = createNotesRoutes({
+      service: broken,
+      log: (err) => seen.push(err),
+    });
+
+    const res = await routes.handle(
+      new Request("http://notes.test/notes"),
+      new URL("http://notes.test/notes"),
+    );
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe("INTERNAL");
+    expect(seen).toHaveLength(1);
+    expect(String(seen[0])).toContain("storage on fire");
   });
 });
 
