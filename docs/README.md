@@ -51,6 +51,25 @@ SQLite, Postgres, or anything else without touching callers. Transport adapters
 (Bun routes, CLI commands) live outside the domain and depend on it, never the
 reverse.
 
+### Contracts and validation
+
+Choice is only safe when the seams are enforced, so every domain's contract is
+written as a zod schema (`schema.ts`, zod 4.x) that serves as the single source
+of truth for its entities' shape and boundary validity. Types are derived with
+`z.infer`, never hand-written, and the same file is what adapters, agents, and
+tests import — the documentation is importable.
+
+Validation happens where it is owed: the service validates all of its inputs, so
+any caller — HTTP route, CLI, agent, bare script — gets identical guarantees;
+storage validates on read, because the disk is untrusted; and the transport
+adapter stays dumb — parse, call, serialize, map errors. The schema owns shape
+and boundary validity; the domain's rules stay the service's business.
+
+Failure speaks one grammar instead of many: a stable shape of
+`{ error: { code, message, issues } }` with stable codes (`VALIDATION_FAILED`,
+`NOTE_NOT_FOUND`, ...). This is what makes agent consumption reliable — a
+machine reads a failure it can reason about, not prose it must interpret.
+
 ### Server
 
 A thin Bun server at the app root whose only job is adaptation: it mounts the
@@ -64,7 +83,8 @@ middleware layer when a domain needs it.
 victor/
   domains/
     notes/
-      note.ts        # entity + types
+      note.ts        # entity
+      schema.ts      # zod contract — single source of truth
       service.ts     # domain API
       storage/
         json.ts      # swappable implementation
@@ -82,7 +102,9 @@ victor/
 
 Everything is developed test-first with `bun:test`, in two layers: domain tests
 (service + a fake storage, no server involved) and HTTP tests (real Bun server,
-ephemeral storage). A domain is not done until both are green.
+ephemeral storage). A domain is not done until both are green. Fixtures are
+generated from the domain schemas (zod arbitraries), never hand-copied — test
+data obeys the same contract as production data.
 
 ## Why build this way?
 

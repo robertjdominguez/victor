@@ -6,7 +6,8 @@ tests. That is not a house rule — it is the architecture doing its job.
 ## Read first
 
 1. [The root README](../README.md) — why the project is shaped this way.
-2. [`docs/README.md`](README.md) — how: domains, seams, storage, testing.
+2. [`docs/README.md`](README.md) — how: domains, contracts, seams, storage,
+   testing.
 
 Every contributing decision below follows from those two pages.
 
@@ -15,6 +16,8 @@ Every contributing decision below follows from those two pages.
 - **Bun** — the runtime; `bunx` runs tools without a local install
 - **just** — the task runner; `just --list` shows the recipes
 - **Prettier** — formatting, prose wrapped at 80 columns (`.prettierrc`)
+- **zod 4.x** — the language of contracts; each domain's `schema.ts` is the
+  single source of truth for its shape and types (`z.infer`)
 
 ```sh
 just prettier        # format everything (run before committing)
@@ -27,11 +30,15 @@ bun test             # run the test suite
 One change, one seam. Know which side of the seam a line of code lives on before
 you write it:
 
-- **Domain logic** (entities, rules, services) → `domains/<name>/` — and never a
-  transport, a framework, or another domain
+- **Domain logic** (entities, contracts, rules, services) → `domains/<name>/` —
+  and never a transport, a framework, or another domain. The domain's contract
+  is `schema.ts` (zod); types are derived with `z.infer`, never hand-written.
+  Schemas own shape and boundary validity; business rules stay in the service —
+  don't smuggle rules into the schema.
 - **Transports and adapters** (HTTP routes, CLI, anything that speaks a
   protocol) → `server/` and similar — adapted around domains, never fused with
-  them
+  them. Adapters parse, call, serialize, and map schema errors to their wire
+  contract; they contain no business validation.
 - **Prose** (this file, `docs/`, the READMEs) → wrap at 80 columns; Prettier
   will hold the line, keep the ideas yours
 
@@ -45,6 +52,8 @@ architecture telling you the change should be two changes.
 - Two layers, both must be green: **domain tests** (the service, with a fake
   storage, no server) and **transport tests** (a real server, ephemeral
   storage).
+- Fixtures come from the domain schemas — generated with zod arbitraries, never
+  hand-copied. Test data obeys the same contract as production data.
 - "Done" means `bun test` passes, not "it looks right."
 
 ## Style
