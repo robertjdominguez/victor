@@ -12,6 +12,14 @@
         "zod": "^4.0.0",
       },
     },
+    "server": {
+      "name": "@victor/server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@victor/notes": "*",
+        "@victor/storage": "*",
+      },
+    },
     "storage": {
       "name": "@victor/storage",
       "version": "0.1.0",
@@ -22,6 +30,8 @@
   },
   "packages": {
     "@victor/notes": ["@victor/notes@workspace:domains/notes"],
+
+    "@victor/server": ["@victor/server@workspace:server"],
 
     "@victor/storage": ["@victor/storage@workspace:storage"],
 

@@ -1,0 +1,15 @@
+{
+  "name": "@victor/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The composition root: wires the chosen domain and storage, and exposes them over HTTP.",
+  "scripts": {
+    "start": "bun index.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@victor/notes": "*",
+    "@victor/storage": "*"
+  }
+}
