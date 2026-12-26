@@ -16,7 +16,23 @@ act on the same tested surface.
 
 ## Getting started
 
-Coming soon.
+Requires [Bun](https://bun.sh) 1.3 or newer.
+
+```sh
+bun install
+just test    # every suite in the workspace
+just serve   # notes: http://localhost:35271   (the port is chosen for you)
+```
+
+The server is the domain over the wire:
+
+```sh
+curl -s localhost:35271/notes
+curl -s -X POST localhost:35271/notes -d '{"title":"hello","body":"world"}'
+```
+
+Notes persist under `./notes/` by default (`NOTES_DIR` moves them); the storage
+is a choice, not a fact — the domain does not know which one.
 
 ## Contributing
 

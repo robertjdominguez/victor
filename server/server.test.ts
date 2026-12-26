@@ -1,0 +1,193 @@
+import { beforeAll, afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { NoteSchema, type NotesService } from "@victor/notes";
+import { createServer } from "./index.ts";
+import { createNotesRoutes } from "./routes.ts";
+
+/**
+ * HTTP tests: the domain as a machine sees it. Real Bun server, real JSON
+ * store in an ephemeral directory, and nothing but the wire: request in,
+ * { code, message, issues } or the entity out. Domain logic is already
+ * pinned by the domain suite — these tests pin the adapter itself.
+ */
+const dir = mkdtempSync(join(tmpdir(), "victor-notes-"));
+
+let base: string;
+
+beforeAll(async () => {
+  base = createServer({ dir });
+});
+
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const headers = { "content-type": "application/json" };
+const j = (body: unknown) => ({ headers, body: JSON.stringify(body) });
+
+describe("create", () => {
+  test("POST /notes creates and returns the note", async () => {
+    const res = await fetch(`${base}/notes`, {
+      method: "POST",
+      ...j({ title: "via http" }),
+    });
+    expect(res.status).toBe(201);
+    const note = await res.json();
+    expect(NoteSchema.safeParse(note).success).toBe(true);
+    expect(note).toMatchObject({ title: "via http", body: "" });
+  });
+
+  test("a blank title is a 400 with the domain's issues", async () => {
+    const res = await fetch(`${base}/notes`, {
+      method: "POST",
+      ...j({ title: "   " }),
+    });
+    expect(res.status).toBe(400);
+    const err = await res.json();
+    expect(err.error.code).toBe("VALIDATION_FAILED");
+    expect(err.error.issues[0].path).toEqual(["title"]);
+  });
+
+  test("a malformed body is a 400 the adapter owns", async () => {
+    const res = await fetch(`${base}/notes`, {
+      method: "POST",
+      headers,
+      body: "not json {",
+    });
+    expect(res.status).toBe(400);
+    const err = await res.json();
+    expect(err.error.code).toBe("MALFORMED_BODY");
+    expect(Array.isArray(err.error.issues)).toBe(true);
+  });
+});
+
+describe("list and get", () => {
+  test("GET /notes lists the stored notes", async () => {
+    const res = await fetch(`${base}/notes`);
+    expect(res.status).toBe(200);
+    const notes = await res.json();
+    expect(Array.isArray(notes)).toBe(true);
+    expect(notes.some((n: { title: string }) => n.title === "via http")).toBe(
+      true,
+    );
+  });
+
+  test("GET /notes/:id returns one note", async () => {
+    const made = await (
+      await fetch(`${base}/notes`, { method: "POST", ...j({ title: "one" }) })
+    ).json();
+    const res = await fetch(`${base}/notes/${made.id}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(made);
+  });
+
+  test("a missing id is a 404 NOT_FOUND", async () => {
+    const res = await fetch(`${base}/notes/nope`);
+    expect(res.status).toBe(404);
+    const err = await res.json();
+    expect(err.error.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("update", () => {
+  test("PATCH /notes/:id changes the field and re-stamps updatedAt", async () => {
+    const made = await (
+      await fetch(`${base}/notes`, {
+        method: "POST",
+        ...j({ title: "old", body: "keep" }),
+      })
+    ).json();
+    const res = await fetch(`${base}/notes/${made.id}`, {
+      method: "PATCH",
+      ...j({ title: "new" }),
+    });
+    expect(res.status).toBe(200);
+    const updated = await res.json();
+    expect(updated.title).toBe("new");
+    expect(updated.body).toBe("keep");
+    expect(updated.id).toBe(made.id);
+    expect(Date.parse(updated.updatedAt)).toBeGreaterThanOrEqual(
+      Date.parse(updated.createdAt),
+    );
+  });
+
+  test("a no-op PATCH is a 400 VALIDATION_FAILED", async () => {
+    const made = await (
+      await fetch(`${base}/notes`, { method: "POST", ...j({ title: "x" }) })
+    ).json();
+    const res = await fetch(`${base}/notes/${made.id}`, {
+      method: "PATCH",
+      ...j({}),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("VALIDATION_FAILED");
+  });
+});
+
+describe("delete", () => {
+  test("DELETE removes the note, then GET is 404", async () => {
+    const made = await (
+      await fetch(`${base}/notes`, { method: "POST", ...j({ title: "bye" }) })
+    ).json();
+    expect(
+      (await fetch(`${base}/notes/${made.id}`, { method: "DELETE" })).status,
+    ).toBe(204);
+    expect((await fetch(`${base}/notes/${made.id}`)).status).toBe(404);
+  });
+});
+
+describe("unexpected failures keep the contract and reach the caller", () => {
+  test("a 500 is the last resort, and it is reported where the caller chose", async () => {
+    const seen: unknown[] = [];
+    const boom = async () => {
+      throw new Error("storage on fire");
+    };
+    const broken: NotesService = {
+      list: boom,
+      get: boom,
+      create: boom,
+      update: boom,
+      delete: boom,
+    };
+    const routes = createNotesRoutes({
+      service: broken,
+      log: (err) => seen.push(err),
+    });
+
+    const res = await routes.handle(
+      new Request("http://notes.test/notes"),
+      new URL("http://notes.test/notes"),
+    );
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe("INTERNAL");
+    expect(seen).toHaveLength(1);
+    expect(String(seen[0])).toContain("storage on fire");
+  });
+});
+
+describe("the store is the choice, not a leak", () => {
+  test("state lives in files behind the seam", async () => {
+    const made = await (
+      await fetch(`${base}/notes`, {
+        method: "POST",
+        ...j({ title: "on disk" }),
+      })
+    ).json();
+    const onDisk = JSON.parse(
+      readFileSync(join(dir, `${made.id}.json`), "utf8"),
+    );
+    expect(NoteSchema.safeParse(onDisk).success).toBe(true);
+    expect(onDisk).toEqual(made);
+  });
+
+  test("a fresh server on the same store resumes — storage is a choice", async () => {
+    const resumed = createServer({ dir, port: 0 });
+    const notes = await (await fetch(`${resumed}/notes`)).json();
+    expect(notes.some((n: { title: string }) => n.title === "on disk")).toBe(
+      true,
+    );
+  });
+});

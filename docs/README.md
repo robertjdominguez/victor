@@ -43,13 +43,25 @@ service interface as its entire public API. In **notes**: the `Note` entity
 `list`, `get`, `update`, and `delete`. Domains never import each other, and know
 nothing about HTTP, CLI, or any other transport.
 
-### Boundaries and choice of implementation
+### Boundaries — hexagonal from the first note
 
-Internals are implementation choices, not decisions. Persistence behind the
-service starts as a plain repository of JSON files on disk, and can later become
-SQLite, Postgres, or anything else without touching callers. Transport adapters
-(Bun routes, CLI commands) live outside the domain and depend on it, never the
-reverse.
+Smallness is scale, not a shortcut: the layering is complete from the first
+commit, and the architecture is never sacrificed for speed.
+
+- **Domain (inner layer)**: contract, entity, service, and the _ports_ it needs
+  — `NoteStorage`, a domain notion ("where my notes live") — defined in the
+  domain, with zero implementation and zero IO.
+- **Storage (outer layer)**: implementations of the domains' ports — memory now,
+  JSON on disk now, someday SQLite or Postgres. Adapters import domains; domains
+  never import adapters.
+- **Server (composition root)**: the thin Bun entry that binds the choices —
+  which storage, which transport — and the HTTP interface. Swapping
+  implementations happens here, and nothing upstream moves.
+- **Domain tests stay in the domain**: they fake the ports with a few lines,
+  because that is what a well-sized port looks like.
+- **Cross-domain**: none, at first. When the second domain appears, the
+  composition root wires its services together. Domains never import each other,
+  and a database or transport concern never appears inside a domain.
 
 ### Contracts and validation
 
@@ -81,17 +93,26 @@ middleware layer when a domain needs it.
 
 ```
 victor/
+  package.json            # workspace root (domains/*, storage)
   domains/
-    notes/
-      note.ts        # entity
-      schema.ts      # zod contract — single source of truth
-      service.ts     # domain API
-      storage/
-        json.ts      # swappable implementation
+    notes/                    # inner layer — zero IO, zero adapters
+      package.json            # @victor/notes — deps travel with their owner
+      index.ts                # published surface: contract + entity + port
+      note.ts                 # entity — invariants guaranteed by construction
+      note.test.ts
+      schema.ts               # zod contract — single source of truth
+      schema.test.ts
+      storage.ts              # the port: NoteStorage, no implementation
+      service.ts              # domain API + error contract
       service.test.ts
-  server/
-    index.ts         # Bun server entrypoint
-    notes.ts         # /notes HTTP adapter
+  storage/                    # outer layer — implements the domains' ports
+    package.json              # @victor/storage
+    memory/notes.ts           # in-memory implementation
+    json/notes.ts             # JSON on disk — one file per note
+    contract.test.ts          # one suite, all implementations must pass
+  server/                     # composition root — binds the choices
+    index.ts                  # Bun entrypoint
+    notes.ts                  # /notes HTTP adapter
     notes.test.ts
   justfile
   .prettierrc

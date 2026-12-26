@@ -1,0 +1,3 @@
+node_modules/
+# the local notes store (root-anchored: never match domains/notes/)
+/notes/

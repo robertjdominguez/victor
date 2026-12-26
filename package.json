@@ -1,0 +1,12 @@
+{
+  "name": "victor",
+  "private": true,
+  "workspaces": [
+    "domains/*",
+    "storage",
+    "server"
+  ],
+  "devDependencies": {
+    "prettier": "3"
+  }
+}

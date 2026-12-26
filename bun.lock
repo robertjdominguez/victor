@@ -1,0 +1,45 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "victor",
+      "devDependencies": {
+        "prettier": "3",
+      },
+    },
+    "domains/notes": {
+      "name": "@victor/notes",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "^4.0.0",
+      },
+    },
+    "server": {
+      "name": "@victor/server",
+      "version": "0.1.0",
+      "dependencies": {
+        "@victor/notes": "*",
+        "@victor/storage": "*",
+      },
+    },
+    "storage": {
+      "name": "@victor/storage",
+      "version": "0.1.0",
+      "dependencies": {
+        "@victor/notes": "*",
+      },
+    },
+  },
+  "packages": {
+    "@victor/notes": ["@victor/notes@workspace:domains/notes"],
+
+    "@victor/server": ["@victor/server@workspace:server"],
+
+    "@victor/storage": ["@victor/storage@workspace:storage"],
+
+    "prettier": ["prettier@3.10.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA=="],
+
+    "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+  }
+}

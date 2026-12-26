@@ -1,0 +1,76 @@
+# CI: the mechanical "done."
+#
+# Scoping rule, one direction only — a change pulls in its own tests plus
+# every layer that depends on it (storage imports domains, server composes
+# both). Never the reverse: a change in one layer does not re-run the
+# tests of a layer it cannot affect.
+#
+#   domains/notes/ or root config  -> the full suite (everything depends on it)
+#   storage/                       -> storage contract + server wire
+#   server/                        -> server wire
+#   nothing testable (docs, CI)    -> no tests; format still checked
+
+name: ci
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the PR base commit must be in local history to diff against
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - name:
+          Install (a broken lockfile or manifest is a failure no test lane would
+          catch)
+        run: bun install --frozen-lockfile
+      - name: Scope the lanes
+        id: scope
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || true)"
+          if [ -z "$changed" ]; then
+            # Base unreachable (e.g. a forked branch): when in doubt, test everything
+            echo "::warning::Could not diff against the base commit; running the full suite."
+            changed="$(git ls-files)"
+          fi
+          echo "## Changed files" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$changed" >> "$GITHUB_STEP_SUMMARY"
+
+          count() { printf '%s\n' "$changed" | grep -cE "$1" || true; }
+          root=$(count '^(package\.json|bun\.lock|\.prettierrc|justfile|README\.md)')
+          notes=$(count '^domains/notes/')
+          storage=$(count '^storage/')
+          server=$(count '^server/')
+
+          files=""
+          if [ "$root" -gt 0 ] || [ "$notes" -gt 0 ]; then
+            files="domains/notes/schema.test.ts domains/notes/note.test.ts domains/notes/service.test.ts storage/contract.test.ts server/server.test.ts"
+          elif [ "$storage" -gt 0 ]; then
+            files="storage/contract.test.ts server/server.test.ts"
+          elif [ "$server" -gt 0 ]; then
+            files="server/server.test.ts"
+          fi
+
+          echo "test-files=$files" >> "$GITHUB_OUTPUT"
+          md="$(printf '%s\n' "$changed" | grep -E '\.md$' | tr '\n' ' ')"
+          echo "md-files=$md" >> "$GITHUB_OUTPUT"
+      - name: Check formatting of changed prose
+        if: steps.scope.outputs.md-files != ''
+        run: bunx --bun prettier --check ${{ steps.scope.outputs.md-files }}
+      - name: Test
+        if: steps.scope.outputs.test-files != ''
+        run: bun test ${{ steps.scope.outputs.test-files }}
