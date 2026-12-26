@@ -19,8 +19,28 @@ export interface ServerOptions {
   dir?: string;
   /** "memory" skips the disk entirely (embedding, tests); default "json" */
   store?: "json" | "memory";
-  /** port to listen on; 0 = let the OS choose (default) */
+  /** port to listen on; wins over the PORT environment (0 = let the OS choose) */
   port?: number;
+}
+
+/**
+ * Port resolution: an explicit option is a programming choice and always
+ * wins; otherwise PORT from the environment is a deployment choice
+ * (containers, CI); neither = an ephemeral port, the safe default for tests
+ * and tools. A PORT that cannot be a port is a startup error, not a silent
+ * fallback — a bad deployment choice must fail loudly.
+ */
+function resolvePort(explicit?: number): number {
+  if (explicit !== undefined) return explicit;
+  const raw = process.env.PORT;
+  if (raw === undefined || raw === "") return 0;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(
+      `PORT must be an integer between 0 and 65535, got "${raw}"`,
+    );
+  }
+  return port;
 }
 
 export function createServer(options: ServerOptions = {}): string {
@@ -37,7 +57,7 @@ export function createServer(options: ServerOptions = {}): string {
   });
 
   const server = Bun.serve({
-    port: options.port ?? 0,
+    port: resolvePort(options.port),
     fetch: (req) => routes.handle(req, new URL(req.url)),
   });
 
