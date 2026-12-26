@@ -1,0 +1,131 @@
+# Victor — Docs
+
+Victor is built around a domain-driven architecture that prioritizes modularity
+and choice: the application is decomposed into independent, self-contained
+domains — each owning its own entities, business rules, and persistence — behind
+small, stable interfaces, so nothing outside a domain ever depends on its
+internals. Wherever possible, implementation is a deferred choice rather than a
+fixed decision: storage backends, adapters, and domain strategies sit behind
+those interfaces and can be swapped or upgraded (from simple to sophisticated)
+without touching consumers. We begin with the **notes** domain served over a Bun
+HTTP server, ships without authentication, and is developed test-first — every
+domain is added and evolved the same way.
+
+## Architecture
+
+Victor is composed of independent, self-contained domains; the **notes** domain
+is the exemplar from which later domains are patterned. Arrows show dependency:
+it always flows inward, from transport to domain to storage.
+
+```mermaid
+flowchart TB
+    C["Client (browser, curl, ...)"]
+    S["Bun server — thin transport layer"]
+    NA["/notes HTTP adapter"]
+    NS["notes service — domain API"]
+    SI["Storage interface"]
+    JE["JSON on disk (initial choice)"]
+    LX["SQLite / Postgres / ... (later choice)"]
+
+    C -->|HTTP| S
+    S --> NA
+    NA --> NS
+    NS --> SI
+    SI --> JE
+    SI -.-> LX
+```
+
+### Domains
+
+A domain owns its entities, invariants, and business rules, and exposes a small
+service interface as its entire public API. In **notes**: the `Note` entity
+(`id`, `title`, `body`, `createdAt`, `updatedAt`) and the operations `create`,
+`list`, `get`, `update`, and `delete`. Domains never import each other, and know
+nothing about HTTP, CLI, or any other transport.
+
+### Boundaries and choice of implementation
+
+Internals are implementation choices, not decisions. Persistence behind the
+service starts as a plain repository of JSON files on disk, and can later become
+SQLite, Postgres, or anything else without touching callers. Transport adapters
+(Bun routes, CLI commands) live outside the domain and depend on it, never the
+reverse.
+
+### Server
+
+A thin Bun server at the app root whose only job is adaptation: it mounts the
+notes domain under `/notes/*` and will do the same for each future domain. No
+authentication for now — auth is a cross-cutting concern to be added as a
+middleware layer when a domain needs it.
+
+### Layout
+
+```
+victor/
+  domains/
+    notes/
+      note.ts        # entity + types
+      service.ts     # domain API
+      storage/
+        json.ts      # swappable implementation
+      service.test.ts
+  server/
+    index.ts         # Bun server entrypoint
+    notes.ts         # /notes HTTP adapter
+    notes.test.ts
+  justfile
+  .prettierrc
+  docs/
+```
+
+### Testing
+
+Everything is developed test-first with `bun:test`, in two layers: domain tests
+(service + a fake storage, no server involved) and HTTP tests (real Bun server,
+ephemeral storage). A domain is not done until both are green.
+
+## Why build this way?
+
+Because this design stays cheap to change, and the flexibility is easy to point
+at rather than just claim:
+
+- **Any frontend.** The notes domain does not know it is being served over HTTP.
+  Today a Bun server exposes it; tomorrow a CLI, TUI, WebSocket, or desktop app
+  can expose the same service, or a script can import it directly — it is plain
+  TypeScript. A new transport is an adapter written around it, not a rewrite of
+  it.
+- **Any audience.** The client is a person using a client of their choice — a
+  web page, a CLI, a desktop app — or an agent calling the domain directly.
+  Either way, what it touches is the same thing: small, structured,
+  JSON-speaking operations (`create`, `list`, `get`, `update`, `delete`) that
+  behave identically no matter who calls them. Agent access is not an add-on; it
+  is the same tested contract a human's client relies on, first-class from day
+  one.
+- **Any developer.** A human or an agent developing against this codebase gets
+  the same DX, because every piece of work is small enough to hold entirely in
+  head, every change belongs to exactly one seam (a storage, a route, a domain),
+  and the tests are a mechanical definition of done. An agent — the most
+  context-hungry developer of all — can pick up a task, tell precisely whose
+  files it is, run the suite, and hand back evidence instead of assertions; the
+  person reviewing then reads a small, verifiable diff rather than trusting
+  vibes.
+- **Any storage.** The storage interface makes JSON-on-disk a starting point,
+  not a commitment. Swap in SQLite for real persistence, Postgres for multiple
+  actors, or object storage for archives, and the only things that change are
+  `storage/*` and its tests. Service, routes, and clients are untouched.
+- **Any shape of app.** Add a `journal` domain and `notes` never changes; retire
+  it and nothing else notices. Domains arrive and depart on their own timeline
+  because none of them depend on one another.
+- **Any stage of growth.** One person can read a whole domain in an afternoon:
+  one entity, one service, one storage folder. The architecture costs almost
+  nothing while the app is small, and earns its keep exactly when the app grows
+  up.
+
+The seams are where the choices are deferred — transport, storage, set of
+domains — and because tests (not prose) pin the behavior on each side of a seam,
+revisiting any choice later stays a local change, not a migration. The same
+discipline serves both audiences: the promise a person's client makes and the
+one an agent scripts against are the same tested API, so the app grows for
+humans and for agents along exactly the same seams. And when an agent is the
+_developer_, those seams are simply its DX: a bounded context, a mechanical
+specification, and a verifiable finish line.
