@@ -5,5 +5,8 @@
     "domains/*",
     "storage",
     "server"
-  ]
+  ],
+  "devDependencies": {
+    "prettier": "3"
+  }
 }
