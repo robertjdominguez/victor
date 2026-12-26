@@ -2,6 +2,7 @@
   "name": "victor",
   "private": true,
   "workspaces": [
-    "domains/*"
+    "domains/*",
+    "storage"
   ]
 }

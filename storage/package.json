@@ -1,0 +1,13 @@
+{
+  "name": "@victor/storage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Persistence adapters — implementations of domains' storage ports",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@victor/notes": "*"
+  }
+}

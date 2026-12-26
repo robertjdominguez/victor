@@ -35,10 +35,14 @@ you write it:
   is `schema.ts` (zod); types are derived with `z.infer`, never hand-written.
   Schemas own shape and boundary validity; business rules stay in the service —
   don't smuggle rules into the schema.
+- **Storage adapters** (implementations of a domain's storage port) →
+  `storage/`, where they import the domain's contract — never the reverse — and
+  are proven by re-running that domain's contract suite, unchanged.
 - **Transports and adapters** (HTTP routes, CLI, anything that speaks a
-  protocol) → `server/` and similar — adapted around domains, never fused with
-  them. Adapters parse, call, serialize, and map schema errors to their wire
-  contract; they contain no business validation.
+  protocol) → `server/` — the composition root that binds the choices: which
+  storage, which transport, around which domains. Adapters parse, call,
+  serialize, and map schema errors to their wire contract; they contain no
+  business validation.
 - **Prose** (this file, `docs/`, the READMEs) → wrap at 80 columns; Prettier
   will hold the line, keep the ideas yours
 
