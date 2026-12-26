@@ -13,7 +13,10 @@ import { z } from "zod";
  */
 export const NoteSchema = z.object({
   id: z.uuid(),
-  title: z.string().min(1),
+  // A title is its content: trimmed, and present. Whitespace-only is
+  // not a title. (The trim makes this enforceable in 4.x without
+  // .check(), which is broken in 4.6.7 — and it normalizes on input.)
+  title: z.string().trim().min(1),
   body: z.string(), // free-form text; by convention markdown, owned by clients
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
