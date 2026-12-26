@@ -1,0 +1,7 @@
+{
+  "name": "victor",
+  "private": true,
+  "workspaces": [
+    "domains/*"
+  ]
+}
