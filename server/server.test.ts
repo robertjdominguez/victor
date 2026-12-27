@@ -224,4 +224,60 @@ describe("the store is the choice, not a leak", () => {
       true,
     );
   });
+
+  test("postgres without a database URL fails loudly at startup", () => {
+    const previous = process.env.NOTES_DATABASE_URL;
+    delete process.env.NOTES_DATABASE_URL;
+    try {
+      expect(() => createServer({ store: "postgres" })).toThrow(
+        /NOTES_DATABASE_URL/,
+      );
+    } finally {
+      if (previous !== undefined) process.env.NOTES_DATABASE_URL = previous;
+    }
+  });
 });
+
+// The same choice against a real Postgres: a scratch database, wiped over
+// the API before and after, because the table is a shared thing.
+const dsn = process.env.NOTES_DATABASE_URL;
+if (dsn) {
+  describe("the postgres store is a choice too", () => {
+    let base: string;
+
+    const wipe = async (url: string) => {
+      const notes = (await (await fetch(`${url}/notes`)).json()) as {
+        id: string;
+      }[];
+      for (const note of notes) {
+        await fetch(`${url}/notes/${note.id}`, { method: "DELETE" });
+      }
+    };
+
+    beforeAll(async () => {
+      base = createServer({ store: "postgres", databaseUrl: dsn, port: 0 });
+      await wipe(base);
+    });
+
+    afterAll(async () => {
+      await wipe(base);
+    });
+
+    test("a note made in one postgres-backed server is read by another", async () => {
+      const note = await (
+        await fetch(`${base}/notes`, {
+          method: "POST",
+          ...j({ title: "on the database" }),
+        })
+      ).json();
+      const resumed = createServer({
+        store: "postgres",
+        databaseUrl: dsn,
+        port: 0,
+      });
+      expect(await (await fetch(`${resumed}/notes/${note.id}`)).json()).toEqual(
+        note,
+      );
+    });
+  });
+}
