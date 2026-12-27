@@ -19,17 +19,10 @@
       "name": "@victor/server",
       "version": "0.1.0",
       "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.32.3",
         "@victor/notes": "*",
         "@victor/storage": "*",
-      },
-    },
-    "spike/mcp": {
-      "name": "@victor/spike-mcp",
-      "version": "0.1.0",
-      "dependencies": {
-        "@modelcontextprotocol/sdk": "^1.12.0",
-        "@victor/notes": "*",
-        "@victor/storage": "*",
+        "zod": "^4.0.0",
       },
     },
     "storage": {
@@ -49,8 +42,6 @@
     "@victor/notes": ["@victor/notes@workspace:domains/notes"],
 
     "@victor/server": ["@victor/server@workspace:server"],
-
-    "@victor/spike-mcp": ["@victor/spike-mcp@workspace:spike/mcp"],
 
     "@victor/storage": ["@victor/storage@workspace:storage"],
 

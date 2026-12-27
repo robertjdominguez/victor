@@ -10,6 +10,10 @@ test:
 serve:
 	bun server/index.ts
 
+# Start the MCP face (stdio) — for an agent's client.
+mcp:
+	bun server/mcp.ts
+
 # Format everything (code + prose) with Prettier, writing changes.
 prettier:
 	bunx --bun prettier --write .

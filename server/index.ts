@@ -1,4 +1,4 @@
-import { createNotesService } from "@victor/notes";
+import { createNotesService, type NotesService } from "@victor/notes";
 import {
   createNotesJsonStorage,
   createNotesMemoryStorage,
@@ -7,15 +7,9 @@ import {
 import { createNotesRoutes } from "./routes.ts";
 
 /**
- * The composition root: the single place where the choices are made.
- * The domain is wired to a storage (JSON-on-disk by default; memory or
- * Postgres on request), unexpected failures are given a sink (console
- * today; a file or a logger would be the same one-line swap), and the
- * result is exposed over HTTP through the routes.
- *
- * It returns the base URL: the one promise the server makes.
+ * `dir`, `store`, `databaseUrl`: how a face composes the notes domain.
  */
-export interface ServerOptions {
+export interface ComposeOptions {
   /** the JSON store's directory; default "notes" (explicit when passed) */
   dir?: string;
   /**
@@ -25,8 +19,52 @@ export interface ServerOptions {
   store?: "json" | "memory" | "postgres";
   /** the Postgres connection URL; wins over NOTES_DATABASE_URL */
   databaseUrl?: string;
+}
+
+export interface ServerOptions extends ComposeOptions {
   /** port to listen on; wins over the PORT environment (0 = let the OS choose) */
   port?: number;
+}
+
+/**
+ * The one shared choice about the notes domain: which storage it speaks
+ * on. Every face (HTTP, MCP) composes through this, so a face stays a
+ * pure mapping layer, and swapping the storage means changing this
+ * function once, everywhere at once.
+ */
+export function composeNotesService(
+  options: ComposeOptions = {},
+): NotesService {
+  const storage =
+    options.store === "memory"
+      ? createNotesMemoryStorage()
+      : options.store === "postgres"
+        ? createNotesPostgresStorage(
+            options.databaseUrl ??
+              process.env.NOTES_DATABASE_URL ??
+              (() => {
+                throw new Error(
+                  "store is 'postgres' but there is no database URL: " +
+                    "pass databaseUrl or set NOTES_DATABASE_URL",
+                );
+              })(),
+          )
+        : createNotesJsonStorage(options.dir ?? "notes");
+
+  return createNotesService({ storage });
+}
+
+/**
+ * The environment contract, identical for every face: NOTES_STORE picks
+ * the store (json on disk by default; memory; postgres), NOTES_DIR
+ * locates the json store. The port is an HTTP concern; it stays with the
+ * HTTP face.
+ */
+export function composeOptionsFromEnv(): ComposeOptions {
+  const store = (process.env.NOTES_STORE ?? "json") as NonNullable<
+    ComposeOptions["store"]
+  >;
+  return store === "json" ? { dir: process.env.NOTES_DIR } : { store };
 }
 
 /**
@@ -49,24 +87,13 @@ function resolvePort(explicit?: number): number {
   return port;
 }
 
+/**
+ * The composition root: the composition (composeNotesService), the
+ * protocol (the routes), and the socket (Bun.serve) are each a swappable
+ * piece. It returns the base URL: the one promise the server makes.
+ */
 export function createServer(options: ServerOptions = {}): string {
-  const storage =
-    options.store === "memory"
-      ? createNotesMemoryStorage()
-      : options.store === "postgres"
-        ? createNotesPostgresStorage(
-            options.databaseUrl ??
-              process.env.NOTES_DATABASE_URL ??
-              (() => {
-                throw new Error(
-                  "store is 'postgres' but there is no database URL: " +
-                    "pass databaseUrl or set NOTES_DATABASE_URL",
-                );
-              })(),
-          )
-        : createNotesJsonStorage(options.dir ?? "notes");
-
-  const service = createNotesService({ storage });
+  const service = composeNotesService(options);
 
   const routes = createNotesRoutes({
     service,
@@ -83,12 +110,6 @@ export function createServer(options: ServerOptions = {}): string {
 
 /** `bun server/index.ts` — the server for a person's shell. */
 if (import.meta.main) {
-  const store = (process.env.NOTES_STORE ?? "json") as NonNullable<
-    ServerOptions["store"]
-  >;
-  const url =
-    store === "json"
-      ? createServer({ dir: process.env.NOTES_DIR })
-      : createServer({ store });
+  const url = createServer(composeOptionsFromEnv());
   console.log(`notes: ${url}`);
 }

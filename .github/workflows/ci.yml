@@ -58,11 +58,11 @@ jobs:
 
           files=""
           if [ "$root" -gt 0 ] || [ "$notes" -gt 0 ]; then
-            files="domains/notes/schema.test.ts domains/notes/note.test.ts domains/notes/service.test.ts storage/contract.test.ts server/server.test.ts"
+            files="domains/notes/schema.test.ts domains/notes/note.test.ts domains/notes/service.test.ts storage/contract.test.ts server/server.test.ts server/mcp.test.ts"
           elif [ "$storage" -gt 0 ]; then
-            files="storage/contract.test.ts server/server.test.ts"
+            files="storage/contract.test.ts server/server.test.ts server/mcp.test.ts"
           elif [ "$server" -gt 0 ]; then
-            files="server/server.test.ts"
+            files="server/server.test.ts server/mcp.test.ts"
           fi
 
           echo "test-files=$files" >> "$GITHUB_OUTPUT"
