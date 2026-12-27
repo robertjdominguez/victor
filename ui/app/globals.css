@@ -50,10 +50,15 @@ body {
   color: #cdd6f4;
 }
 
+/* The name of the region is claimed here, in the stylesheet: the page's
+   <main> is the area of the route that changes, so it is named "route",
+   and the two arcs below find it. (React's RouteView performs the move
+   itself; it does not name the region, so we do.) */
 .shell {
   max-width: 980px;
   margin: 0 auto;
   padding: 44px 32px 72px;
+  view-transition-name: route;
 }
 
 h1 {
@@ -110,4 +115,49 @@ h1 {
 .domain span {
   color: #b4befe;
   font-size: 13px;
+}
+
+/* Route movement — the browser's view transition is the camera. The
+   region leaving is a snapshot of the page it was, which can run no
+   live animation, so its choreography must live here, in the
+   transition layer; the region arriving is live, and the Stage's
+   entrances (src/stage.tsx) play on top of its own enter arc below. The
+   name "route" is assigned by the RouteView in app/layout.tsx. Keep the
+   two arcs in step with the Stage: an 8px travel, under 300ms, ease. */
+
+:root {
+  --motion-travel: 8px; /* keeps step with src/stage.tsx */
+}
+
+@keyframes route-exit {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-travel) * -1));
+  }
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-travel));
+  }
+}
+
+::view-transition-old(route) {
+  animation: route-exit 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(route) {
+  animation: route-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The people who ask for a calmer web get neither arc: no travel here,
+   and the Stage (src/stage.tsx) drops its rise under the same setting,
+   so their web simply appears where the last one stood. */
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(route),
+  ::view-transition-new(route) {
+    animation: none;
+  }
 }

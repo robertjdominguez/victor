@@ -1,52 +1,62 @@
-import type { Metadata } from "next";
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
-import { NotesCards } from "./notes-cards";
 import type { Note } from "@victor/notes";
+import { Item, Screen } from "@/stage";
+import { SimpleGrid } from "@mantine/core";
+import { NoteCard } from "./notes-cards";
 
-export const metadata: Metadata = { title: "Notes" };
-
-// The list is the live contents of the store: render it on every
-// request, never from a build-time snapshot.
 export const dynamic = "force-dynamic";
 
-// The notes domain, at /notes: the list, one link per note.
+// The notes, from GET /notes on @victor/server's wire — every row checked
+// against the domain's contract before it is rendered. If the server is
+// down, say so plainly with the address it is expected at, rather than
+// pretending the collection is empty.
 //
-// The data comes from `GET /notes` on @victor/server's wire, validated
-// against the domain's contract before the page holds it.
-export default async function NotesIndexPage() {
+// The heading lands first, then the cards cascade in on the Stage
+// (src/stage.tsx); the same seam plays the exit side of a route change
+// in CSS (app/globals.css).
+function Unreachable() {
+  return (
+    <Screen>
+      <Item>
+        <h1>Notes are not answering</h1>
+      </Item>
+      <Item>
+        <p>
+          The notes server is not reachable at <code>{serverUrl}</code>. Bring
+          it up (<code>just dev</code>) and come back.
+        </p>
+      </Item>
+    </Screen>
+  );
+}
+
+export default async function NotesPage() {
   let notes: Note[];
   try {
     notes = await listNotes();
   } catch (error) {
     if (error instanceof ServerUnreachable) {
-      return (
-        <section>
-          <h1>Notes</h1>
-          <p>
-            The notes server is not answering at <code>{serverUrl}</code>. Bring
-            it up (<code>just dev</code>) and come back.
-          </p>
-        </section>
-      );
+      return <Unreachable />;
     }
     throw error;
   }
 
-  if (notes.length === 0) {
-    return (
-      <section>
-        <h1>Notes</h1>
-        <p>
-          Nothing here yet — create one and it will have a place on this page.
-        </p>
-      </section>
-    );
-  }
-
   return (
-    <section>
-      <h1>Notes</h1>
-      <NotesCards notes={notes} />
-    </section>
+    <Screen>
+      <Item>
+        <h1>Notes</h1>
+        <p className="meta">
+          {notes.length}
+          {notes.length === 1 ? " note" : " notes"} at the moment
+        </p>
+      </Item>
+      <SimpleGrid cols={3} spacing="md">
+        {notes.map((note) => (
+          <Item key={note.id} style={{ height: "100%" }}>
+            <NoteCard note={note} />
+          </Item>
+        ))}
+      </SimpleGrid>
+    </Screen>
   );
 }

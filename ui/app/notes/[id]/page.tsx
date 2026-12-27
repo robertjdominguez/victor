@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getNote, NoteNotFound, ServerUnreachable, serverUrl } from "@/api";
 import type { Note } from "@victor/notes";
+import { Item, Screen } from "@/stage";
 
 export const metadata: Metadata = { title: "Note" };
 
@@ -10,6 +11,10 @@ export const metadata: Metadata = { title: "Note" };
 // The body is free-form text — convention markdown, owned by whoever
 // wrote it; rendering it as pre-wrapped text for now, and a renderer at
 // this seam later when the need says so.
+//
+// All three shapes of this page — the note, the missing note, the silent
+// server — cascade in on the same Stage (src/stage.tsx), so a mistake
+// reads as part of the house, not an error bolted onto it.
 export default async function NotePage({
   params,
 }: {
@@ -23,55 +28,75 @@ export default async function NotePage({
   } catch (error) {
     if (error instanceof NoteNotFound) {
       return (
-        <article>
-          <p>
-            <Link href="/notes">&larr; All notes</Link>
-          </p>
-          <h1>No such note</h1>
-          <p>
-            <code>/notes/{id}</code> is not among the notes at the moment —
-            deleted, or the id mistyped.
-          </p>
-        </article>
+        <Screen>
+          <Item>
+            <p>
+              <Link href="/notes">&larr; All notes</Link>
+            </p>
+          </Item>
+          <Item>
+            <h1>No such note</h1>
+          </Item>
+          <Item>
+            <p>
+              <code>/notes/{id}</code> is not among the notes at the moment —
+              deleted, or the id mistyped.
+            </p>
+          </Item>
+        </Screen>
       );
     }
     if (error instanceof ServerUnreachable) {
       return (
-        <article>
-          <p>
-            <Link href="/notes">&larr; All notes</Link>
-          </p>
-          <h1>Notes are not answering</h1>
-          <p>
-            The notes server is not reachable at <code>{serverUrl}</code>. Bring
-            it up (<code>just dev</code>) and come back.
-          </p>
-        </article>
+        <Screen>
+          <Item>
+            <p>
+              <Link href="/notes">&larr; All notes</Link>
+            </p>
+          </Item>
+          <Item>
+            <h1>Notes are not answering</h1>
+          </Item>
+          <Item>
+            <p>
+              The notes server is not reachable at <code>{serverUrl}</code>.
+              Bring it up (<code>just dev</code>) and come back.
+            </p>
+          </Item>
+        </Screen>
       );
     }
     throw error;
   }
 
   return (
-    <article>
-      <p>
-        <Link href="/notes">&larr; All notes</Link>
-      </p>
-      <h1>{note.title}</h1>
-      <p className="note-body">{note.body}</p>
-      <p className="meta">
-        <time dateTime={note.createdAt}>
-          created {new Date(note.createdAt).toLocaleDateString()}
-        </time>
-        {note.updatedAt !== note.createdAt && (
-          <>
-            {" · "}
-            <time dateTime={note.updatedAt}>
-              edited {new Date(note.updatedAt).toLocaleDateString()}
-            </time>
-          </>
-        )}
-      </p>
-    </article>
+    <Screen>
+      <Item>
+        <p>
+          <Link href="/notes">&larr; All notes</Link>
+        </p>
+      </Item>
+      <Item>
+        <h1>{note.title}</h1>
+      </Item>
+      <Item>
+        <p className="note-body">{note.body}</p>
+      </Item>
+      <Item>
+        <p className="meta">
+          <time dateTime={note.createdAt}>
+            created {new Date(note.createdAt).toLocaleDateString()}
+          </time>
+          {note.updatedAt !== note.createdAt && (
+            <>
+              {" · "}
+              <time dateTime={note.updatedAt}>
+                edited {new Date(note.updatedAt).toLocaleDateString()}
+              </time>
+            </>
+          )}
+        </p>
+      </Item>
+    </Screen>
   );
 }
