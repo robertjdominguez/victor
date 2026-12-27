@@ -14,6 +14,17 @@ In this order, before touching code:
 3. `docs/contributing.md` — the working rules. Everything said here is a summary
    of those three pages; when they disagree, they win.
 
+## Skills
+
+`.agents/skills/` holds the house skills: short runbooks that distil lessons
+this repo has already paid for — the in-app link convention, the motion proof,
+the styling audit, the recording pipeline, the PR workflow. The location follows
+the Agent Skills standard, so the harnesses that implement it (pi among them)
+each discover a skill by name and description and read it in full only when its
+moment arrives — one runbook, shared instead of forked. When a lesson is paid
+for twice, distil it into a skill there and point at it; do not re-explain it in
+chat or in docs.
+
 ## Commands
 
 Everything runs with [Bun](https://bun.sh) (1.3 or newer) and `just` (run
