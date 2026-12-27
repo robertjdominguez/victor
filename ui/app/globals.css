@@ -1,5 +1,9 @@
 :root {
   color-scheme: dark;
+  /* The canvas behind any hard reload paints mantle, never white: the
+     link convention should make this rare, but the browser's own
+     document swap still paints before the body does. */
+  background: #1e1e2e;
 }
 
 body {

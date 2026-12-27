@@ -25,6 +25,7 @@
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { Menu, X } from "lucide-react";
 
 import { domains } from "./domains";
@@ -123,16 +124,16 @@ export default function Sidenav({ children }: { children: React.ReactNode }) {
         aria-label="Victor"
         inert={narrow && !open}
       >
-        <a className="brand" href="/">
+        <Link className="brand" href="/">
           Victor
-        </a>
+        </Link>
         <span className="rail-label" aria-hidden="true">
           Domain
         </span>
         <ul className="rail-list">
           {domains.map((domain) => (
             <li key={domain.name}>
-              <a
+              <Link
                 className={
                   isActive(domain.href) ? "rail-link active" : "rail-link"
                 }
@@ -140,7 +141,7 @@ export default function Sidenav({ children }: { children: React.ReactNode }) {
               >
                 <domain.icon size={18} aria-hidden="true" />
                 <span>{domain.label}</span>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
