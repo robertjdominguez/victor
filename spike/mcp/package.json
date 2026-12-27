@@ -1,0 +1,15 @@
+{
+  "name": "@victor/spike-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Spike: the notes domain exposed over MCP (stdio) — a probe, not a permanent seam. Findings live in the PR that added it.",
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@victor/notes": "*",
+    "@victor/storage": "*"
+  }
+}
