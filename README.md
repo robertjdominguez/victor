@@ -34,6 +34,22 @@ curl -s -X POST localhost:35271/notes -d '{"title":"hello","body":"world"}'
 Notes persist under `./notes/` by default (`NOTES_DIR` moves them); the storage
 is a choice, not a fact — the domain does not know which one.
 
+## Development environment
+
+`just serve` runs the domain as a raw process; the development environment runs
+it the way it ships — in a container, on a fixed port:
+
+```sh
+just dev       # build the image, start compose, wait until healthy
+just dev-down  # stop it (its state is kept)
+just dev-clean # stop it and wipe its state
+```
+
+The port comes from `.env` (`DEV_PORT`, copied from `.env.example` on first
+run); `just dev` prints the URL — `http://localhost:3000` by default. Then drive
+the wire by hand: `requests/notes.http` walks the whole `/notes` contract top to
+bottom, with each expected response captured next to its request.
+
 ## Contributing
 
 How to work in this repository — for humans and for agents:
