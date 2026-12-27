@@ -1,0 +1,100 @@
+# Victor · notes — the wire, by hand.
+#
+# Bring the server up first:  just dev   (or: bun server/index.ts)
+# Every expected response below was captured against a live server —
+# if what you see differs, the server (or the comment) is lying.
+# Run top to bottom in any .http-capable client (nvim's REST client does).
+
+@baseUrl = http://localhost:3000
+# from request 1, if your client can't capture it; the @-variables below are
+# in-place (global) by the spec this file follows (IntelliJ's http client format)
+@id = PASTE_A_NOTE_ID
+
+### 1 · create — 201; stamped with id, createdAt === updatedAt at birth
+POST {{baseUrl}}/notes
+Content-Type: application/json
+
+{
+  "title": "wire check",
+  "body": "body is markdown by convention — the domain never knows"
+}
+
+### 2 · list — 200, an array, newest first
+GET {{baseUrl}}/notes
+
+### 3 · get one — 200
+GET {{baseUrl}}/notes/{{id}}
+
+### 3b · get a missing one — 404
+# {"error":{"code":"NOT_FOUND","message":"Note 00000000-0000-0000-0000-000000000000 not found","issues":[]}}
+GET {{baseUrl}}/notes/00000000-0000-0000-0000-000000000000
+
+### 4 · patch — 200; partial: the other field survives, updatedAt is re-stamped
+PATCH {{baseUrl}}/notes/{{id}}
+Content-Type: application/json
+
+{ "body": "changed" }
+
+### 4b · patch with nothing to apply — 400
+# {"error":{"code":"VALIDATION_FAILED","message":"an update must change at least one of title or body","issues":[]}}
+PATCH {{baseUrl}}/notes/{{id}}
+Content-Type: application/json
+
+{}
+
+### 4c · patch a missing note — 404
+# {"error":{"code":"NOT_FOUND","message":"Note nope not found","issues":[]}}
+PATCH {{baseUrl}}/notes/nope
+Content-Type: application/json
+
+{ "body": "x" }
+
+### 5 · failures speak the contract — code, message, and issues you can branch on
+
+### 5a · whitespace-only title — 400, issues carry path + code + message
+# {"error":{"code":"VALIDATION_FAILED","message":"invalid note: Too small: expected string to have >=1 characters","issues":[{"path":["title"],"code":"too_small","message":"Too small: expected string to have >=1 characters"}]}}
+POST {{baseUrl}}/notes
+Content-Type: application/json
+
+{ "title": "   " }
+
+### 5b · wrong type — 400
+# {"error":{"code":"VALIDATION_FAILED","message":"invalid note: Invalid input: expected string, received number","issues":[{"path":["body"],"code":"invalid_type","message":"Invalid input: expected string, received number"}]}}
+POST {{baseUrl}}/notes
+Content-Type: application/json
+
+{ "title": "t", "body": 42 }
+
+### 5c · body that is not a JSON object — 400 MALFORMED_BODY
+# {"error":{"code":"MALFORMED_BODY","message":"the request body must be a JSON object","issues":[]}}
+POST {{baseUrl}}/notes
+Content-Type: application/json
+
+not json
+
+### 6 · right path, wrong method — 405 METHOD_NOT_ALLOWED
+# {"error":{"code":"METHOD_NOT_ALLOWED","message":"no such route: PUT /notes/<id>","issues":[]}}
+PUT {{baseUrl}}/notes/{{id}}
+Content-Type: application/json
+
+{ "title": "x" }
+
+### 7 · a path that isn't ours — 404 UNKNOWN_PATH
+# {"error":{"code":"UNKNOWN_PATH","message":"unknown resource","issues":[]}}
+GET {{baseUrl}}/nope
+
+### 8 · delete — 204 with an empty body, by contract
+DELETE {{baseUrl}}/notes/{{id}}
+
+### 8b · delete again — 404 (the proof it's gone)
+# {"error":{"code":"NOT_FOUND","message":"Note <id> not found","issues":[]}}
+DELETE {{baseUrl}}/notes/{{id}}
+
+### 9 · 500 INTERNAL — the contract's last line: minimal on the wire,
+### full in the operator's log. To make it happen in the dev box:
+###   docker exec victor-victor-1 chmod 000 /app/notes/<id>.json
+###   (the request below then returns:)
+###   {"error":{"code":"INTERNAL","message":"unexpected failure","issues":[]}} [500]
+###   docker exec victor-victor-1 chmod 600 /app/notes/<id>.json   # undo — 200 again
+### the logged stack (docker logs victor-victor-1) is the sink working as designed.
+GET {{baseUrl}}/notes/{{id}}
