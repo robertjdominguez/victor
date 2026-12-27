@@ -52,7 +52,7 @@ body {
   border: none;
   color: #cdd6f4;
   font: inherit;
-  font-weight: 620;
+  font-weight: 600;
   padding: 8px 10px;
   border-radius: 8px;
   cursor: pointer;
@@ -154,11 +154,9 @@ body {
   color: #a6adc8; /* subtext0 */
   font-size: 15px;
   text-decoration: none;
-  border-left: 2px solid transparent;
   transition:
     color 120ms ease,
-    background 120ms ease,
-    border-color 120ms ease;
+    background 120ms ease;
 }
 
 .rail-link:hover {
@@ -167,13 +165,17 @@ body {
 }
 
 /* The active row is the panel's one loud moment: the brightest step the
-   rail offers (surface1), the full text, and the accent — spent once, here,
-   and nowhere else on the panel. */
+   rail offers (surface1) and the full text say *selected*; the accent is
+   spent inside the row, on its icon — never on its edge. Nothing else on
+   the panel wears it. */
 .rail-link.active {
   color: #cdd6f4;
   background: #313244; /* surface1 */
-  border-left-color: #b4befe;
   font-weight: 600;
+}
+
+.rail-link.active svg {
+  stroke: #b4befe;
 }
 
 /* The wide web: the rail keeps its post, standing in as the first
