@@ -88,7 +88,10 @@ machine reads a failure it can reason about, not prose it must interpret.
 ### Server
 
 A thin Bun server at the app root whose only job is adaptation: it mounts the
-notes domain under `/notes/*` and will do the same for each future domain. No
+notes domain under `/notes/*` and will do the same for each future domain. Its
+other face speaks MCP over stdio for agent clients (`server/mcp.ts`): one tool
+per domain operation, namespaced (`notes_*`), with argument schemas generated
+from the domain's own contracts — the same grammar the routes use. No
 authentication for now — auth is a cross-cutting concern to be added as a
 middleware layer when a domain needs it.
 
@@ -96,7 +99,7 @@ middleware layer when a domain needs it.
 
 ```
 victor/
-  package.json            # workspace root (domains/*, storage)
+  package.json            # workspace root (domains/*, storage, server)
   domains/
     notes/                    # inner layer — zero IO, zero adapters
       package.json            # @victor/notes — deps travel with their owner
@@ -117,9 +120,12 @@ victor/
     postgres/notes.ts         # Postgres implementation
     postgres/contract.test.ts # the suite, run against Postgres
   server/                     # composition root — binds the choices
-    index.ts                  # Bun entrypoint
-    routes.ts                 # /notes HTTP adapter
-    server.test.ts            # the transport layer, tested through the wire
+    index.ts                  # the HTTP entry point
+    routes.ts                 # the /notes HTTP adapter
+    mcp.ts                    # the MCP entry point: the tool registry (stdio)
+    mcp/notes.ts              # the notes registrar — one module per domain
+    server.test.ts            # the HTTP layer, tested through the wire
+    mcp.test.ts               # the MCP layer, tested through the wire
     Dockerfile                # the dev environment's server
   justfile
   .prettierrc
@@ -129,10 +135,11 @@ victor/
 ### Testing
 
 Everything is developed test-first with `bun:test`, in two layers: domain tests
-(service + a fake storage, no server involved) and HTTP tests (real Bun server,
-ephemeral storage). A domain is not done until both are green. Storage
-implementations join the same discipline by being proven, unchanged, by the
-shared contract suite in `storage/contract.ts`: memory and JSON always, and
+(service + a fake storage, no server involved) and wire tests (a real server,
+ephemeral storage) — both faces: the HTTP suite in `server.test.ts` and the MCP
+suite in `mcp.test.ts`. A domain is not done until all of them are green.
+Storage implementations join the same discipline by being proven, unchanged, by
+the shared contract suite in `storage/contract.ts`: memory and JSON always, and
 Postgres whenever a scratch database is supplied through `NOTES_DATABASE_URL`.
 Fixtures are generated from the domain schemas (zod arbitraries), never
 hand-copied — test data obeys the same contract as production data.

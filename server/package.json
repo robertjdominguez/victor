@@ -3,13 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The composition root: wires the chosen domain and storage, and exposes them over HTTP.",
+  "description": "The composition root: wires the chosen domains and storage, exposing them over HTTP and over MCP (stdio) for agent clients.",
   "scripts": {
     "start": "bun index.ts",
+    "mcp": "bun mcp.ts",
     "test": "bun test"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@victor/notes": "*",
-    "@victor/storage": "*"
+    "@victor/storage": "*",
+    "zod": "^4.0.0"
   }
 }
