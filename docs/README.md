@@ -24,14 +24,16 @@ flowchart TB
     NA["/notes HTTP adapter"]
     NS["notes service — domain API"]
     SI["Storage interface"]
-    JE["JSON on disk (initial choice)"]
-    LX["SQLite / Postgres / ... (later choice)"]
+    JE["JSON on disk (default)"]
+    PG["Postgres"]
+    LX["SQLite / ... (next choice)"]
 
     C -->|HTTP| S
     S --> NA
     NA --> NS
     NS --> SI
     SI --> JE
+    SI --> PG
     SI -.-> LX
 ```
 
@@ -51,9 +53,10 @@ commit, and the architecture is never sacrificed for speed.
 - **Domain (inner layer)**: contract, entity, service, and the _ports_ it needs
   — `NoteStorage`, a domain notion ("where my notes live") — defined in the
   domain, with zero implementation and zero IO.
-- **Storage (outer layer)**: implementations of the domains' ports — memory now,
-  JSON on disk now, someday SQLite or Postgres. Adapters import domains; domains
-  never import adapters.
+- **Storage (outer layer)**: implementations of the domains' ports — memory,
+  JSON on disk, Postgres — one per shape of the data a deployment wants. The
+  same contract suite must pass unmodified for every implementation. Adapters
+  import domains; domains never import adapters.
 - **Server (composition root)**: the thin Bun entry that binds the choices —
   which storage, which transport — and the HTTP interface. Swapping
   implementations happens here, and nothing upstream moves.
@@ -107,13 +110,17 @@ victor/
       service.test.ts
   storage/                    # outer layer — implements the domains' ports
     package.json              # @victor/storage
+    contract.ts               # the contract suite — all implementations pass it
+    contract.test.ts          # the suite, run against memory and JSON
     memory/notes.ts           # in-memory implementation
     json/notes.ts             # JSON on disk — one file per note
-    contract.test.ts          # one suite, all implementations must pass
+    postgres/notes.ts         # Postgres implementation
+    postgres/contract.test.ts # the suite, run against Postgres
   server/                     # composition root — binds the choices
     index.ts                  # Bun entrypoint
-    notes.ts                  # /notes HTTP adapter
-    notes.test.ts
+    routes.ts                 # /notes HTTP adapter
+    server.test.ts            # the transport layer, tested through the wire
+    Dockerfile                # the dev environment's server
   justfile
   .prettierrc
   docs/
@@ -123,9 +130,12 @@ victor/
 
 Everything is developed test-first with `bun:test`, in two layers: domain tests
 (service + a fake storage, no server involved) and HTTP tests (real Bun server,
-ephemeral storage). A domain is not done until both are green. Fixtures are
-generated from the domain schemas (zod arbitraries), never hand-copied — test
-data obeys the same contract as production data.
+ephemeral storage). A domain is not done until both are green. Storage
+implementations join the same discipline by being proven, unchanged, by the
+shared contract suite in `storage/contract.ts`: memory and JSON always, and
+Postgres whenever a scratch database is supplied through `NOTES_DATABASE_URL`.
+Fixtures are generated from the domain schemas (zod arbitraries), never
+hand-copied — test data obeys the same contract as production data.
 
 ## Why build this way?
 
@@ -152,10 +162,11 @@ at rather than just claim:
   files it is, run the suite, and hand back evidence instead of assertions; the
   person reviewing then reads a small, verifiable diff rather than trusting
   vibes.
-- **Any storage.** The storage interface makes JSON-on-disk a starting point,
-  not a commitment. Swap in SQLite for real persistence, Postgres for multiple
-  actors, or object storage for archives, and the only things that change are
-  `storage/*` and its tests. Service, routes, and clients are untouched.
+- **Any storage.** The storage interface is where backends stay a choice:
+  memory, JSON on disk, and Postgres are one and the same `NoteStorage` port,
+  each proven by the same contract suite. Swap in SQLite, or object storage for
+  archives, and the only things that change are `storage/*` and its tests.
+  Service, routes, and clients are untouched.
 - **Any shape of app.** Add a `journal` domain and `notes` never changes; retire
   it and nothing else notices. Domains arrive and depart on their own timeline
   because none of them depend on one another.
