@@ -28,6 +28,7 @@ just prettier-check  # verify formatting without writing (what CI runs)
 just dev             # dev environment: container, fixed port, scratch state
 just dev-down        # stop it, keep its state
 just dev-clean       # stop it and wipe its state
+just ui              # web ui (ui/, Next.js): dev mode, prints its URL
 ```
 
 The dev environment's port comes from `.env` (`DEV_PORT`), copied from

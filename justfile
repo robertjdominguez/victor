@@ -22,6 +22,10 @@ prettier:
 prettier-check:
 	bunx --bun prettier --check .
 
+# Start the web ui (Next.js, dev mode; next chooses a free port and prints it).
+ui:
+	cd ui && bunx --bun next dev
+
 # Bring up the dev environment: build the image, start compose, wait
 # until it is healthy, and print everything a human needs.
 dev:

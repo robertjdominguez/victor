@@ -1,4 +1,7 @@
 node_modules/
+# the web ui's build output and the Next-generated env types
+.next/
+next-env.d.ts
 # the local notes store (root-anchored: never match domains/notes/)
 /notes/
 # the dev environment's local config (the example is committed)
