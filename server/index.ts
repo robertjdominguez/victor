@@ -2,23 +2,29 @@ import { createNotesService } from "@victor/notes";
 import {
   createNotesJsonStorage,
   createNotesMemoryStorage,
+  createNotesPostgresStorage,
 } from "@victor/storage";
 import { createNotesRoutes } from "./routes.ts";
 
 /**
  * The composition root: the single place where the choices are made.
- * The domain is wired to a storage (JSON-on-disk by default, memory on
- * request), unexpected failures are given a sink (console today; a file
- * or a logger would be the same one-line swap), and the result is
- * exposed over HTTP through the routes.
+ * The domain is wired to a storage (JSON-on-disk by default; memory or
+ * Postgres on request), unexpected failures are given a sink (console
+ * today; a file or a logger would be the same one-line swap), and the
+ * result is exposed over HTTP through the routes.
  *
  * It returns the base URL: the one promise the server makes.
  */
 export interface ServerOptions {
   /** the JSON store's directory; default "notes" (explicit when passed) */
   dir?: string;
-  /** "memory" skips the disk entirely (embedding, tests); default "json" */
-  store?: "json" | "memory";
+  /**
+   * "memory" skips the disk entirely (embedding, tests); "postgres"
+   * trades the file for a shared database; default "json"
+   */
+  store?: "json" | "memory" | "postgres";
+  /** the Postgres connection URL; wins over NOTES_DATABASE_URL */
+  databaseUrl?: string;
   /** port to listen on; wins over the PORT environment (0 = let the OS choose) */
   port?: number;
 }
@@ -44,12 +50,23 @@ function resolvePort(explicit?: number): number {
 }
 
 export function createServer(options: ServerOptions = {}): string {
-  const service = createNotesService({
-    storage:
-      options.store === "memory"
-        ? createNotesMemoryStorage()
-        : createNotesJsonStorage(options.dir ?? "notes"),
-  });
+  const storage =
+    options.store === "memory"
+      ? createNotesMemoryStorage()
+      : options.store === "postgres"
+        ? createNotesPostgresStorage(
+            options.databaseUrl ??
+              process.env.NOTES_DATABASE_URL ??
+              (() => {
+                throw new Error(
+                  "store is 'postgres' but there is no database URL: " +
+                    "pass databaseUrl or set NOTES_DATABASE_URL",
+                );
+              })(),
+          )
+        : createNotesJsonStorage(options.dir ?? "notes");
+
+  const service = createNotesService({ storage });
 
   const routes = createNotesRoutes({
     service,
@@ -66,6 +83,12 @@ export function createServer(options: ServerOptions = {}): string {
 
 /** `bun server/index.ts` — the server for a person's shell. */
 if (import.meta.main) {
-  const url = createServer({ dir: process.env.NOTES_DIR });
+  const store = (process.env.NOTES_STORE ?? "json") as NonNullable<
+    ServerOptions["store"]
+  >;
+  const url =
+    store === "json"
+      ? createServer({ dir: process.env.NOTES_DIR })
+      : createServer({ store });
   console.log(`notes: ${url}`);
 }
