@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
+import { NotesCards } from "./notes-cards";
 import type { Note } from "@victor/notes";
 
 export const metadata: Metadata = { title: "Notes" };
@@ -46,16 +46,7 @@ export default async function NotesIndexPage() {
   return (
     <section>
       <h1>Notes</h1>
-      <ul>
-        {notes.map((note) => (
-          <li key={note.id}>
-            <Link href={`/notes/${note.id}`}>{note.title}</Link>{" "}
-            <time dateTime={note.createdAt}>
-              {new Date(note.createdAt).toLocaleDateString()}
-            </time>
-          </li>
-        ))}
-      </ul>
+      <NotesCards notes={notes} />
     </section>
   );
 }
