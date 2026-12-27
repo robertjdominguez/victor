@@ -1,3 +1,5 @@
 node_modules/
 # the local notes store (root-anchored: never match domains/notes/)
 /notes/
+# the dev environment's local config (the example is committed)
+.env

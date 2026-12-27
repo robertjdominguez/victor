@@ -1,0 +1,6 @@
+# The image gets the code exactly as CI gets it: no history, no secrets,
+# no local state. /notes is root-anchored on purpose — a bare "notes"
+# would also exclude domains/notes/ from the build context.
+.git
+.env
+/notes

@@ -17,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), "victor-notes-"));
 let base: string;
 
 beforeAll(async () => {
-  base = createServer({ dir });
+  base = createServer({ dir, port: 0 }); // explicit: the suite never reads ambient env
 });
 
 afterAll(() => {
@@ -165,6 +165,40 @@ describe("unexpected failures keep the contract and reach the caller", () => {
     expect((await res.json()).error.code).toBe("INTERNAL");
     expect(seen).toHaveLength(1);
     expect(String(seen[0])).toContain("storage on fire");
+  });
+});
+
+describe("the port is a deployment choice", () => {
+  const withEnv = (value: string | undefined, work: () => void) => {
+    const previous = process.env.PORT;
+    if (value === undefined) delete process.env.PORT;
+    else process.env.PORT = value;
+    try {
+      work();
+    } finally {
+      if (previous === undefined) delete process.env.PORT;
+      else process.env.PORT = previous;
+    }
+  };
+
+  test("PORT from the environment is honored", () => {
+    withEnv("44781", () => {
+      expect(createServer({ store: "memory" })).toBe("http://localhost:44781");
+    });
+  });
+
+  test("an explicit option wins over PORT", () => {
+    withEnv("12345", () => {
+      expect(createServer({ store: "memory", port: 0 })).not.toBe(
+        "http://localhost:12345",
+      );
+    });
+  });
+
+  test("a PORT that cannot be a port is a startup error", () => {
+    withEnv("not-a-port", () => {
+      expect(() => createServer({ store: "memory" })).toThrow(/PORT/);
+    });
   });
 });
 
