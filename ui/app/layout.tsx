@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Providers from "../src/providers";
 import { domains } from "../src/domains";
+import { RouteView } from "../src/route-view";
 
 export const metadata: Metadata = {
   title: "Victor",
@@ -25,7 +26,9 @@ export default function RootLayout({
               ))}
             </nav>
           </header>
-          <main className="shell">{children}</main>
+          <RouteView>
+            <main className="shell">{children}</main>
+          </RouteView>
         </Providers>
       </body>
     </html>
