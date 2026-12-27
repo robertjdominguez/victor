@@ -1,4 +1,25 @@
 services:
+  # The scratch database for two jobs: the postgres adapter's test suite,
+  # and a dev environment that sets NOTES_STORE=postgres. Local scratch by
+  # design — the credentials serve a single machine, and the production
+  # story is the DSN, not these defaults.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: victor
+      POSTGRES_PASSWORD: victor
+      POSTGRES_DB: victor
+    ports:
+      - ${DEV_DB_PORT:-35432}:5432
+    volumes:
+      - victor-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U victor -d victor"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+      start_period: 3s
+
   victor:
     build:
       context: .
@@ -6,10 +27,15 @@ services:
     image: victor:dev
     environment:
       PORT: ${DEV_PORT:-3000}
+      NOTES_STORE: ${NOTES_STORE:-json}
+      NOTES_DATABASE_URL: postgres://victor:victor@postgres:5432/victor
     ports:
       - ${DEV_PORT:-3000}:${DEV_PORT:-3000}
     volumes:
       - victor-store:/app/notes
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -25,3 +51,4 @@ services:
 
 volumes:
   victor-store:
+  victor-pg:

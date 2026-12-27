@@ -33,3 +33,14 @@ dev-down:
 # Stop the dev environment and wipe its state (the image is kept).
 dev-clean:
 	docker compose down -v
+
+# Bring the scratch Postgres up (dev environment and test suite share it;
+# state stays in the victor-pg volume until dev-clean wipes it).
+db-up:
+	docker compose up -d --wait postgres
+	@echo "scratch postgres: up at localhost:${DEV_DB_PORT:-35432}"
+
+# Run the suite against the scratch Postgres: the postgres suite runs,
+# not skips — every adapter proves the same contract at once.
+db-test: db-up
+	NOTES_DATABASE_URL="postgres://victor:victor@localhost:${DEV_DB_PORT:-35432}/victor" bun test
