@@ -81,6 +81,8 @@ story.
   - **After** — how things changed: how the same journey goes now.
 - No file lists, no test results — the diff and the suite already carry both;
   the body is for the reader, not the changelog.
+- No narrow wrap either: the 80-column hold applies to prose in the repo, not to
+  the body of a PR, which is written in full paragraphs.
 
 ## Style
 
