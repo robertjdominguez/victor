@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { domains } from "@/domains";
 import { Item, Screen } from "@/stage";
 
@@ -19,9 +21,9 @@ export default function IndexPage() {
         {domains.map((domain) => (
           <li key={domain.name}>
             <Item>
-              <a href={domain.href}>
+              <Link href={domain.href}>
                 <strong>{domain.label}</strong> — {domain.blurb}
-              </a>
+              </Link>
             </Item>
           </li>
         ))}

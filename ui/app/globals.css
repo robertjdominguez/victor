@@ -1,5 +1,9 @@
 :root {
   color-scheme: dark;
+  /* The canvas behind any hard reload paints mantle, never white: the
+     link convention should make this rare, but the browser's own
+     document swap still paints before the body does. */
+  background: #1e1e2e;
 }
 
 body {
@@ -19,35 +23,190 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.topbar {
-  background: #11111b; /* crust */
-  border-bottom: 1px solid #313244; /* surface0 */
+/* The frame: on the wide web, rail and stage stand side by side; on
+   the narrow web the rail retreats off-canvas and the topbar's toggle
+   draws it out (src/sidenav.tsx). Mobile-first: the narrow shapes are
+   the base rules, and the wide web takes them over at Mantine's md
+   (992px). */
+
+.frame {
+  display: grid;
+  /* The narrow web stacks topbar over stage; the wide web (below)
+     re-declares this grid as one row of rail and stage. */
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
 }
 
-.topbar .nav {
+/* The topbar: the narrow web's way of reaching the rail. It names the
+   section currently on the stage — or Victor, when the stage is home. */
+.topbar {
   display: flex;
   align-items: center;
-  gap: 24px;
-  max-width: 980px;
-  margin: 0 auto;
-  padding: 15px 32px;
+  background: #11111b; /* crust */
+  border-bottom: 1px solid #313244; /* surface0 */
+  padding: 10px 16px;
 }
 
-.topbar .brand {
-  font-weight: 650;
-  font-size: 15px;
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
   color: #cdd6f4;
-  margin-right: 8px;
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
-.topbar a {
-  color: #b4befe; /* lavender */
+.toggle:hover {
+  background: #181825; /* base */
+}
+
+.toggle:focus-visible,
+.brand:focus-visible,
+.rail-link:focus-visible {
+  outline: 2px solid #b4befe;
+  outline-offset: 2px;
+}
+
+/* The rail: the same rail in both modes; only its anchoring differs.
+   Off-canvas it is pushed a hair past the edge so nothing of it
+   glints into view while closed. */
+.rail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  width: min(280px, 84vw);
+  background: #181825; /* base */
+  border-right: 1px solid #313244;
+  box-shadow:
+    1px 0 2px rgba(0, 0, 0, 0.28),
+    8px 0 24px rgba(0, 0, 0, 0.25);
+  padding: 18px 14px 28px;
+  transform: translateX(-102%);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rail--open {
+  transform: translateX(0);
+}
+
+/* The scrim: the stage dims while the rail is spoken for. It fades in
+   and is dropped the moment it is dismissed — a scrim owes no exit. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  background: rgba(17, 17, 27, 0.62);
+  animation: scrim-in 150ms ease both;
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.brand {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #cdd6f4;
+  padding: 4px 12px 18px;
   text-decoration: none;
-  font-size: 14px;
 }
 
-.topbar a:hover {
+/* The label gathers the rows without a divider line: a third voice in
+   the panel, quieter than the rows, so the grouping is read, not told. */
+.rail-label {
+  display: block;
+  margin: 0 12px;
+  padding: 0 8px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #7f849c; /* subtext1 */
+}
+
+.rail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #a6adc8; /* subtext0 */
+  font-size: 15px;
+  text-decoration: none;
+  transition:
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.rail-link:hover {
   color: #cdd6f4;
+  background: #1e1e2e; /* surface0 */
+}
+
+/* The active row is the panel's one loud moment: the brightest step the
+   rail offers (surface1) and the full text say *selected*; the accent is
+   spent inside the row, on its icon — never on its edge. Nothing else on
+   the panel wears it. */
+.rail-link.active {
+  color: #cdd6f4;
+  background: #313244; /* surface1 */
+  font-weight: 600;
+}
+
+.rail-link.active svg {
+  stroke: #b4befe;
+}
+
+/* The wide web: the rail keeps its post, standing in as the first
+   column of the frame, and the machinery of the narrow web — topbar,
+   scrim, travel — is set aside. */
+
+@media (min-width: 992px) {
+  .frame {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .topbar,
+  .scrim {
+    display: none;
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    left: auto;
+    height: 100vh;
+    width: auto;
+    transform: none;
+    transition: none;
+    background: #181825; /* base — the panel keeps its step on the wide web too */
+  }
 }
 
 /* The name of the region is claimed here, in the stylesheet: the page's
@@ -153,11 +312,20 @@ h1 {
 
 /* The people who ask for a calmer web get neither arc: no travel here,
    and the Stage (src/stage.tsx) drops its rise under the same setting,
-   so their web simply appears where the last one stood. */
+   so their web simply appears where the last one stood. The rail
+   keeps no motion either: it is, for them, there or not. */
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(route),
   ::view-transition-new(route) {
+    animation: none;
+  }
+
+  .rail,
+  .rail-link,
+  .toggle,
+  .scrim {
+    transition: none;
     animation: none;
   }
 }
