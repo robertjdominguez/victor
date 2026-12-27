@@ -32,6 +32,13 @@ test.describe("the notes journey", () => {
   test("starts at the index, walks the list to a note, and finds the not-found wall", async ({
     page,
   }) => {
+    // The video of this run is the artifact (a PR's After section), and
+    // the assertions are what keep the run stable — so the recording
+    // would otherwise flash through every screen. The dwell exists for
+    // the eye, not for the test: a beat on each screen, long enough to
+    // read it.
+    const dwell = () => page.waitForTimeout(1500);
+
     const note = await seedNote();
 
     // The index: the ui is a small set of domains, and notes is one of
@@ -40,6 +47,7 @@ test.describe("the notes journey", () => {
     await expect(
       page.getByRole("link", { name: "Notes", exact: true }),
     ).toBeVisible();
+    await dwell();
 
     // The list: the seed note is among them, and its title links to it.
     await page.goto("/notes");
@@ -48,6 +56,7 @@ test.describe("the notes journey", () => {
     ).toBeVisible();
     const row = page.getByRole("link", { name: seed.title, exact: true });
     await expect(row).toBeVisible();
+    await dwell();
     await row.click();
 
     // The note: the page the list promised — title, then body.
@@ -57,11 +66,13 @@ test.describe("the notes journey", () => {
     ).toBeVisible();
     await expect(page.getByText(seed.body)).toBeVisible();
     await expect(page.getByRole("link", { name: /All notes/ })).toBeVisible();
+    await dwell();
 
     // The wall: an id that is not among the notes says so, plainly.
     await page.goto("/notes/a-note-that-is-not-there");
     await expect(
       page.getByRole("heading", { name: "No such note", exact: true }),
     ).toBeVisible();
+    await page.waitForTimeout(1800);
   });
 });
