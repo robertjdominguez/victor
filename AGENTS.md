@@ -64,6 +64,24 @@ If a change seems to require two seams, it is two changes.
 - Fixtures come from the domain schemas (zod arbitraries), never hand-copied.
 - Done means `bun test` passes. Show the output, not a summary of it.
 
+## Pull requests
+
+Title a PR the way you name a change, and write the body the way you tell a
+story.
+
+- **Title** — semantic convention, imperative: `type: imperative summary`. The
+  `type` is the kind of change (`feat`, `fix`, `docs`, `chore`, …); the summary
+  begins with a verb and says what changed — "add a Postgres adapter", not
+  "added a Postgres adapter" or "Postgres adapter work". No trailing period.
+- **Body** — prose, always these three sections, always in this order:
+  - **Overview** — the _why_: the problem or opportunity that makes the change
+    worth merging.
+  - **Before** — the user journey, step by step: how it went for someone who met
+    the problem.
+  - **After** — how things changed: how the same journey goes now.
+- No file lists, no test results — the diff and the suite already carry both;
+  the body is for the reader, not the changelog.
+
 ## Style
 
 - Commits: imperative, short, one seam each; the message names the change, the
