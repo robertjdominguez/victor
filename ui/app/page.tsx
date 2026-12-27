@@ -1,0 +1,24 @@
+import { domains } from "@/domains";
+
+// Index: the domains, and an invitation in. This page is data, not
+// markup — the list lives in `src/domains.ts`, so when a domain joins
+// it has a place on the index without the index being touched.
+export default function IndexPage() {
+  return (
+    <section>
+      <p className="lede">
+        Victor is a set of small domains, each behind a stable contract. A face
+        follows each. Pick one:
+      </p>
+      <ul className="domains">
+        {domains.map((domain) => (
+          <li key={domain.name}>
+            <a href={domain.href}>
+              <strong>{domain.label}</strong> — {domain.blurb}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

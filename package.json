@@ -4,7 +4,8 @@
   "workspaces": [
     "domains/*",
     "storage",
-    "server"
+    "server",
+    "ui"
   ],
   "devDependencies": {
     "prettier": "3"
