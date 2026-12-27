@@ -10,6 +10,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@mantine/core": "^9.9.2",
     "@victor/notes": "workspace:*",
     "next": "^16.5.3",
     "react": "^19.3.1",
