@@ -29,6 +29,7 @@ just dev             # dev environment: container, fixed ports (server + web ui)
 just dev-down        # stop it, keep its state
 just dev-clean       # stop it and wipe its state
 just ui              # web ui (ui/, Next.js): dev mode, prints its URL
+just e2e             # ui end-to-end journeys against the dev environment, recorded
 ```
 
 The dev environment's port comes from `.env` (`DEV_PORT`), copied from
@@ -63,6 +64,9 @@ If a change seems to require two seams, it is two changes.
   and transport tests (a real server, ephemeral storage). Storage adapters are
   proven by the domain's contract suite, unchanged.
 - Fixtures come from the domain schemas (zod arbitraries), never hand-copied.
+- The ui is proven end-to-end: a real browser walks the journeys against the dev
+  environment (`just e2e`), and every run records a video under
+  `ui/test-results/`.
 - Done means `bun test` passes. Show the output, not a summary of it.
 
 ## Pull requests
@@ -80,6 +84,10 @@ story.
   - **Before** — the user journey, step by step: how it went for someone who met
     the problem.
   - **After** — how things changed: how the same journey goes now.
+- A PR that changes the ui carries a Playwright recording demonstrating the
+  change, attached to the body: `just e2e` leaves the journey's video under
+  `ui/test-results/`, and that is what drops next to the After section. The
+  reader sees the change; they are not merely told about it.
 - No file lists, no test results — the diff and the suite already carry both;
   the body is for the reader, not the changelog.
 - No narrow wrap either: the 80-column hold applies to prose in the repo, not to

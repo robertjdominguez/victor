@@ -43,6 +43,16 @@ dev-down:
 dev-clean:
 	docker compose down -v
 
+# Run the ui's end-to-end journeys against the dev environment, in a real
+# browser. The recording lands under ui/test-results/ — that video is the
+# After section of a PR that changes the ui (see AGENTS.md).
+e2e:
+	[ -f .env ] || cp .env.example .env
+	docker compose up -d --wait --build
+	export E2E_UI_URL=http://localhost:$(grep '^DEV_UI_PORT=' .env | cut -d= -f2)
+	export E2E_API_URL=http://localhost:$(grep '^DEV_PORT=' .env | cut -d= -f2)
+	cd ui && bunx --bun playwright test
+
 # Bring the scratch Postgres up (dev environment and test suite share it;
 # state stays in the victor-pg volume until dev-clean wipes it).
 db-up:

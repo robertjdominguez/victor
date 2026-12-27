@@ -25,7 +25,17 @@ just ui       # this app alone, in hot-reload development mode (next dev, its ow
 ```
 
 Where the wire is lives in `VICTOR_API`, a local choice: the dev environment
-sets it to the server's service, and a standalone `just ui` falling back to
-`http://localhost:3000` by default. The port is a local choice in `.env`
-(`DEV_UI_PORT`), the same rule as the server's `DEV_PORT`; `just dev` prints the
-URL it picked.
+sets it to the server's service, and a standalone `just ui` falls back to
+`http://localhost:3000`. The port is a local choice in `.env` (`DEV_UI_PORT`),
+the same rule as the server's `DEV_PORT`; `just dev` prints the URL it picked.
+
+## Test
+
+```sh
+just e2e   # from the repository root: bring up the dev environment, run the journeys in a real browser, keep the recording
+```
+
+The journeys in `e2e/` are the pages' proof in a real browser, against the live
+dev environment; the notes journey is the baseline any change to these pages
+must keep green. Every run records a video under `test-results/` — the After
+section of a PR that changes the ui is one of those videos (see AGENTS.md).
