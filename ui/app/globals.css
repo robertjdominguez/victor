@@ -1,84 +1,113 @@
-/* No CSS framework: plain stylesheet, swapped (Tailwind, CSS-in-JS,
-   whatever) at this one file when the need says so. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
   font-family:
     ui-sans-serif,
     system-ui,
     -apple-system,
     "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
     sans-serif;
-  line-height: 1.6;
+  /* Catppuccin Mocha: mantle to ground, text to write (src/catppuccin.ts) */
+  background: #1e1e2e;
+  color: #cdd6f4;
+  -webkit-font-smoothing: antialiased;
 }
 
-* {
-  box-sizing: border-box;
+.topbar {
+  background: #11111b; /* crust */
+  border-bottom: 1px solid #313244; /* surface0 */
 }
 
-body {
-  margin: 0;
-  min-height: 100dvh;
+.topbar .nav {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 15px 32px;
 }
 
-header {
-  display: flex;
-  align-items: baseline;
-  gap: 1.5rem;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid currentColor;
+.topbar .brand {
+  font-weight: 650;
+  font-size: 15px;
+  color: #cdd6f4;
+  margin-right: 8px;
 }
 
-.wordmark {
-  font-weight: 700;
+.topbar a {
+  color: #b4befe; /* lavender */
   text-decoration: none;
-  color: inherit;
+  font-size: 14px;
 }
 
-nav {
-  display: flex;
-  gap: 1rem;
+.topbar a:hover {
+  color: #cdd6f4;
 }
 
-nav a {
-  color: inherit;
-  text-decoration: none;
+.shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 44px 32px 72px;
 }
 
-nav a:hover {
-  text-decoration: underline;
+h1 {
+  margin: 0 0 6px;
+  font-size: 29px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
-main {
-  flex: 1;
-  width: min(60ch, 100% - 3rem);
-  margin-inline: auto;
-  padding-block: 2rem 4rem;
-}
-
-ul {
-  padding-left: 1.25rem;
-}
-
-.domains li {
-  margin-block: 0.5rem;
-}
-
-a {
-  color: inherit;
+.meta {
+  color: #a6adc8; /* subtext0 */
+  font-size: 14.5px;
+  margin: 0 0 30px;
 }
 
 .note-body {
   white-space: pre-wrap;
+  margin: 0 0 10px;
+  line-height: 1.65;
 }
 
-.meta {
-  font-size: 0.875rem;
-  opacity: 0.7;
+.domain {
+  display: block;
+  background: #181825; /* base */
+  border: 1px solid #313244; /* surface0 */
+  border-radius: 12px;
+  padding: 22px 24px;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
 }
 
-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
+.domain:hover {
+  border-color: #45475a; /* surface1 */
+}
+
+.domain a {
+  display: block;
+  color: #cdd6f4;
+  font-size: 16px;
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.domain a:hover {
+  color: #b4befe;
+}
+
+.domain p {
+  color: #a6adc8;
+  font-size: 14px;
+  margin: 6px 0 10px;
+}
+
+.domain span {
+  color: #b4befe;
+  font-size: 13px;
 }

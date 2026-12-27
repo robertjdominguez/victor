@@ -1,35 +1,32 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { domains } from "@/domains";
 import "./globals.css";
+import Providers from "../src/providers";
+import { domains } from "../src/domains";
 
 export const metadata: Metadata = {
-  title: { default: "Victor", template: "%s · Victor" },
-  description:
-    "The web face of Victor — small domains behind stable contracts, one face per domain.",
+  title: "Victor",
+  description: "A home for the domains.",
 };
 
 export default function RootLayout({
   children,
-}: {
-  children: React.ReactNode;
-}) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body>
-        <header>
-          <Link href="/" className="wordmark">
-            victor
-          </Link>
-          <nav>
-            {domains.map((domain) => (
-              <Link key={domain.name} href={domain.href}>
-                {domain.label}
-              </Link>
-            ))}
-          </nav>
-        </header>
-        <main>{children}</main>
+        <Providers>
+          <header className="topbar">
+            <nav className="nav">
+              <span className="brand">Victor</span>
+              {domains.map((domain) => (
+                <a key={domain.name} href={domain.href}>
+                  {domain.label}
+                </a>
+              ))}
+            </nav>
+          </header>
+          <main className="shell">{children}</main>
+        </Providers>
       </body>
     </html>
   );
