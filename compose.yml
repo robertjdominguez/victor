@@ -59,6 +59,7 @@ services:
     image: victor-ui:dev
     environment:
       PORT: ${DEV_UI_PORT:-3001}
+      VICTOR_API: http://victor:${DEV_PORT:-3000}
     ports:
       - ${DEV_UI_PORT:-3001}:${DEV_UI_PORT:-3001}
     healthcheck:
