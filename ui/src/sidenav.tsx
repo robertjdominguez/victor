@@ -88,10 +88,11 @@ export default function Sidenav({ children }: { children: React.ReactNode }) {
   return (
     <div className="frame">
       {narrow && open && (
-        <div
+        <button
+          type="button"
           className="scrim"
           onClick={() => setOpen(false)}
-          aria-hidden="true"
+          aria-label="Close sidenav"
         />
       )}
 
@@ -122,9 +123,12 @@ export default function Sidenav({ children }: { children: React.ReactNode }) {
         aria-label="Victor"
         inert={narrow && !open}
       >
-        <a className={isActive("/") ? "brand active" : "brand"} href="/">
+        <a className="brand" href="/">
           Victor
         </a>
+        <span className="rail-label" aria-hidden="true">
+          Domain
+        </span>
         <ul className="rail-list">
           {domains.map((domain) => (
             <li key={domain.name}>
