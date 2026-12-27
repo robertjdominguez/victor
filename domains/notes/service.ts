@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { Note, NoteSchema } from "./schema.ts";
+import {
+  type CreateInput,
+  Note,
+  NoteSchema,
+  type UpdateInput,
+} from "./schema.ts";
 import { createNote } from "./note.ts";
 import { NoteStorage } from "./storage.ts";
 
@@ -74,16 +79,8 @@ function asDomainValidation(cause: z.ZodError): NotesError {
   );
 }
 
-/** The operations' inputs, as the domain speaks them. */
-export interface CreateInput {
-  title: string;
-  body?: string;
-}
-
-export interface UpdateInput {
-  title?: string;
-  body?: string;
-}
+/** The operations' inputs are the domain's contract (see schema.ts): the
+ *  service speaks in types the domain derives, not in its own. */
 
 export interface NotesServiceOptions {
   storage: NoteStorage;
