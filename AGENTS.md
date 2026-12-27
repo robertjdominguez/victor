@@ -25,7 +25,7 @@ just test            # every suite in the workspace
 just serve           # run the server on an ephemeral port, printed at boot
 just prettier        # format code and prose (run before committing)
 just prettier-check  # verify formatting without writing (what CI runs)
-just dev             # dev environment: container, fixed port, scratch state
+just dev             # dev environment: container, fixed ports (server + web ui), scratch state
 just dev-down        # stop it, keep its state
 just dev-clean       # stop it and wipe its state
 just ui              # web ui (ui/, Next.js): dev mode, prints its URL

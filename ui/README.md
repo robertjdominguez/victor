@@ -18,8 +18,9 @@ The shape a page takes is never hand-copied: it is the domain's contract,
 
 ```sh
 bun install   # at the repository root — the workspace takes the rest
-just ui       # or: cd ui && bunx next dev
+just dev      # the dev environment: the web ui comes up with the rest (the URLs are printed)
+just ui       # this app alone, in hot-reload development mode (next dev, its own port)
 ```
 
-The port is Next's own choice for the machine (3000 unless it is taken); next
-prints the URL.
+The port is a local choice in `.env` (`DEV_UI_PORT`), the same rule as the
+server's `DEV_PORT`; `just dev` prints the URL it picked.

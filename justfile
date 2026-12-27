@@ -32,6 +32,7 @@ dev:
 	[ -f .env ] || cp .env.example .env
 	docker compose up -d --wait --build
 	@echo "victor: http://localhost:$(grep '^DEV_PORT=' .env | cut -d= -f2)"
+	@echo "ui: http://localhost:$(grep '^DEV_UI_PORT=' .env | cut -d= -f2)"
 	@echo "manual: requests/notes.http — stop: just dev-down, wipe: just dev-clean"
 
 # Stop the dev environment (state is kept).
