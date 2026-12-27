@@ -11,6 +11,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@victor/notes": "*"
+    "@victor/notes": "*",
+    "postgres": "^4.4.0"
   }
 }

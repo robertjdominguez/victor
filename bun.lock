@@ -28,6 +28,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@victor/notes": "*",
+        "postgres": "^4.4.0",
       },
     },
   },
@@ -37,6 +38,8 @@
     "@victor/server": ["@victor/server@workspace:server"],
 
     "@victor/storage": ["@victor/storage@workspace:storage"],
+
+    "postgres": ["postgres@4.4.0", "", {}, "sha512-OR7jbRWqjJO0XIKDPkNF7la2bG0ANYGYsrdOsU/CuaPmU+ACp8KsUrlrRlXA6BghcImnLswCI3NZABcdguKs6w=="],
 
     "prettier": ["prettier@3.10.3", "", { "bin": { "prettier": "bin/prettier.cjs" } }, "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA=="],
 
