@@ -31,6 +31,7 @@ ui:
 dev:
 	[ -f .env ] || cp .env.example .env
 	docker compose up -d --wait --build
+	@just trim
 	@echo "victor: http://localhost:$(grep '^DEV_PORT=' .env | cut -d= -f2)"
 	@echo "ui: http://localhost:$(grep '^DEV_UI_PORT=' .env | cut -d= -f2)"
 	@echo "manual: requests/notes.http — stop: just dev-down, wipe: just dev-clean"
@@ -49,9 +50,19 @@ dev-clean:
 e2e:
 	[ -f .env ] || cp .env.example .env
 	docker compose up -d --wait --build
+	@just trim
 	export E2E_UI_URL=http://localhost:$(grep '^DEV_UI_PORT=' .env | cut -d= -f2)
 	export E2E_API_URL=http://localhost:$(grep '^DEV_PORT=' .env | cut -d= -f2)
 	cd ui && bunx --bun playwright test
+
+# Keep rebuilds from piling up on disk. Every `--build` leaves the image it
+# replaced dangling and adds to the builder's cache, and neither is ever
+# reclaimed on its own. Drop this project's dangling images and hold the build
+# cache to a ceiling, so a run of rebuilds costs a bounded amount of disk.
+[private]
+trim:
+	docker image prune -f --filter label=com.docker.compose.project=victor > /dev/null
+	docker builder prune -f --max-used-space 10GB > /dev/null
 
 # Bring the scratch Postgres up (dev environment and test suite share it;
 # state stays in the victor-pg volume until dev-clean wipes it).
