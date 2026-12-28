@@ -15,7 +15,7 @@ const seed = {
 ## The surface it carries
 
 - inline voices: *emphasis*, **bold**, ~~gone~~, and \`a fence in a line\`
-- [a link](https://example.com) that points off the web
+- a [link that runs long](https://github.com/example-org/example-repo/issues/1234?milestone=surface-4&session=8f3k2j9x), off the web
 - tasks, read not checked
 
 - [x] the index, walked
@@ -98,11 +98,27 @@ test.describe("the notes journey", () => {
     const row = page.locator("a.card").filter({ hasText: seed.title });
     await expect(row).toBeVisible();
     // The card teases the body in plain text — a read of what the note
-    // says, not its source: the words of the markdown are there, its
-    // syntax markers are not.
-    await expect(row).toHaveText(/markdown baseline/);
-    await expect(row).not.toHaveText(/\*\*/);
+    // says, not its source: the words of the long link are there, its
+    // address is not.
+    await expect(row).toHaveText(/a link that runs long/);
+    await expect(row).not.toHaveText(/example-repo/);
     await dwell();
+
+    // The narrow web: the phone's width, set at the list — the surface
+    // that once ran widest, its teaser a word the page must be able to
+    // split. Nothing may push the page past the web it reads on.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const fits = () =>
+      page
+        .evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        )
+        .then((overhang) => expect(overhang).toBeLessThanOrEqual(0));
+    await fits();
+    await page.waitForTimeout(1400);
+
     await row.click();
 
     // The note: the page the list promised — the title, then the body,
@@ -125,9 +141,11 @@ test.describe("the notes journey", () => {
     await expect(page.locator("ul li code").first()).toHaveText(
       "a fence in a line",
     );
-    await expect(page.getByRole("link", { name: "a link" })).toHaveAttribute(
+    await expect(
+      page.getByRole("link", { name: "link that runs long" }),
+    ).toHaveAttribute(
       "href",
-      /^https:\/\/example\.com/,
+      "https://github.com/example-org/example-repo/issues/1234?milestone=surface-4&session=8f3k2j9x",
     );
     await expect(page.getByRole("checkbox").first()).toBeChecked();
     await expect(page.getByRole("checkbox").last()).not.toBeChecked();
@@ -138,6 +156,13 @@ test.describe("the notes journey", () => {
       page.getByRole("cell", { name: "a real one, on Playwright" }),
     ).toBeVisible();
     await expect(page.locator("blockquote")).toHaveText(/tone, not a bar/);
+    // The note itself, on the narrow web: the long link — a word far past
+    // a phone's width — breaks where the page ends, and nothing runs past
+    // the web it reads on.
+    await fits();
+    await expect(
+      page.getByRole("link", { name: "link that runs long" }),
+    ).toBeInViewport();
     await expect(page.getByRole("link", { name: /All notes/ })).toBeVisible();
     // The body is the showpiece of this change: a longer beat, for the
     // eye and the recording alike.

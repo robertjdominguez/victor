@@ -212,9 +212,13 @@ body {
 /* The name of the region is claimed here, in the stylesheet: the page's
    <main> is the area of the route that changes, so it is named "route",
    and the two arcs below find it. (React's RouteView performs the move
-   itself; it does not name the region, so we do.) */
+   itself; it does not name the region, so we do.)
+   The stage is a grid item, and a stretched grid item sizes to its
+   content's longest line unless told otherwise — one unsplittable teaser
+   would push it past its track and out of the page. So it is told:
+   at most the track, at most 980, whichever is less. */
 .shell {
-  max-width: 980px;
+  max-width: min(980px, 100%);
   margin: 0 auto;
   padding: 48px 32px 72px;
   view-transition-name: route;
@@ -241,9 +245,15 @@ h1 {
   margin: 0 0 24px;
 }
 
+/* A long token — an autolink, a command pasted into the text — is a
+   word the page must be able to split: with an unsplittable line the
+   stage would be pushed past the frame on the narrow web. `anywhere`
+   inherits down into p, li, a, and code; the fenced code below opts
+   back out and scrolls instead. */
 .note-markdown {
   font-size: 16px;
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
 /* The rendered body. The house's voices, one voice at a time: text on
@@ -331,7 +341,6 @@ h1 {
   border-radius: 8px;
   padding: 2px 6px;
   font-size: 0.9em;
-  overflow-wrap: anywhere;
 }
 
 .note-markdown pre {
@@ -414,13 +423,20 @@ h1 {
 
 .cards {
   display: grid;
-  grid-template-columns: 1fr;
+  /* A 1fr track sizes to its item's longest line in the modern grid;
+     0 pins it to the frame's free space, and the card then caps itself
+     against it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 .card {
   display: block;
   height: 100%;
+  /* The card is a stretched grid item of its own track; like the stage,
+     it caps itself at the track or it would outsize it on the narrow
+     web wherever a teaser runs long. */
+  max-width: 100%;
   padding: 24px;
   border-radius: 12px;
   background: #313244; /* surface0 */
