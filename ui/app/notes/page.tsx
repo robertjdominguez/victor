@@ -1,7 +1,6 @@
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
 import type { Note } from "@victor/notes";
 import { Item, Screen } from "@/stage";
-import { SimpleGrid } from "@mantine/core";
 import { NoteCard } from "./notes-cards";
 
 export const dynamic = "force-dynamic";
@@ -50,13 +49,13 @@ export default async function NotesPage() {
           {notes.length === 1 ? " note" : " notes"} at the moment
         </p>
       </Item>
-      <SimpleGrid cols={3} spacing="md">
+      <div className="cards">
         {notes.map((note) => (
           <Item key={note.id} style={{ height: "100%" }}>
             <NoteCard note={note} />
           </Item>
         ))}
-      </SimpleGrid>
+      </div>
     </Screen>
   );
 }

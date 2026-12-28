@@ -42,19 +42,20 @@ test.describe("the notes journey", () => {
     const note = await seedNote();
 
     // The index: the ui is a small set of domains, and notes is one of
-    // them, linked.
+    // them, linked as a card.
     await page.goto("/");
-    await expect(
-      page.getByRole("link", { name: "Notes", exact: true }),
-    ).toBeVisible();
+    const indexCard = page
+      .locator("a.card")
+      .filter({ hasText: /Free-form notes/ });
+    await expect(indexCard).toBeVisible();
     await dwell();
 
-    // The list: the seed note is among them, and its title links to it.
+    // The list: the seed note is among them, as the card that is its link.
     await page.goto("/notes");
     await expect(
       page.getByRole("heading", { name: "Notes", exact: true }),
     ).toBeVisible();
-    const row = page.getByRole("link", { name: seed.title, exact: true });
+    const row = page.locator("a.card").filter({ hasText: seed.title });
     await expect(row).toBeVisible();
     await dwell();
     await row.click();
