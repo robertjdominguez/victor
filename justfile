@@ -22,9 +22,13 @@ prettier:
 prettier-check:
 	bunx --bun prettier --check .
 
-# Start the web ui (Next.js, dev mode; next chooses a free port and prints it).
+# Start the web ui (Next.js, dev mode) from the tree, the way the compose
+# lane does it against the image: the port and the api face come from .env,
+# and its dev origins (a tailnet serve's hostname, declared in .env) are
+# the dev server's only local choice.
 ui:
-	cd ui && bunx --bun next dev
+	[ -f .env ] || cp .env.example .env
+	set -a && . ./.env && set +a && cd ui && VICTOR_API="${VICTOR_API:-http://localhost:${DEV_PORT:-3000}}" bunx --bun next dev -p "${DEV_UI_PORT:-3001}"
 
 # Bring up the dev environment: build the image, start compose, wait
 # until it is healthy, and print everything a human needs.
