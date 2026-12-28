@@ -2,9 +2,8 @@
 #
 # Run `just` to list available recipes.
 
-# Run every test suite in the workspace. The ui is proven by its own
-# end-to-end layer (`just e2e`, a real browser), and its playwright specs are
-# not run under `bun test`.
+# Run every test suite in the workspace. The ui's playwright specs live
+# under `ui/e2e` and are not run under `bun test`.
 test:
 	bun test --path-ignore-patterns 'ui/**'
 
@@ -54,19 +53,6 @@ dev-down:
 # Stop the dev environment and wipe its state (the image is kept).
 dev-clean:
 	docker compose down -v
-
-# Run the ui's end-to-end journeys against the dev environment, in a real
-# browser. The recording lands under ui/test-results/ — that video is the
-# After section of a PR that changes the ui (see AGENTS.md). Stop the dev
-# loop first (`Ctrl-C` in `just dev`): the journeys drive the ui as it
-# ships, on the same port the loop occupies.
-e2e:
-	[ -f .env ] || cp .env.example .env
-	docker compose up -d --wait --build
-	@just trim
-	export E2E_UI_URL=http://localhost:$(grep '^DEV_UI_PORT=' .env | cut -d= -f2)
-	export E2E_API_URL=http://localhost:$(grep '^DEV_PORT=' .env | cut -d= -f2)
-	cd ui && bunx --bun playwright test
 
 # Keep rebuilds from piling up on disk. Every `--build` leaves the image it
 # replaced dangling and adds to the builder's cache, and neither is ever
