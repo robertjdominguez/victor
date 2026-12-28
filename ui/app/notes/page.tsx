@@ -1,7 +1,8 @@
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
 import type { Note } from "@victor/notes";
 import { Item, Screen } from "@/stage";
-import { NoteCard } from "./notes-cards";
+import { NewNoteButton } from "./components/new-note-button";
+import { Gallery } from "./components/gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -43,19 +44,18 @@ export default async function NotesPage() {
   return (
     <Screen>
       <Item>
-        <h1>Notes</h1>
-        <p className="meta">
-          {notes.length}
-          {notes.length === 1 ? " note" : " notes"} at the moment
-        </p>
+        <div className="notes-head">
+          <div>
+            <h1>Notes</h1>
+            <p className="meta">
+              {notes.length}
+              {notes.length === 1 ? " note" : " notes"} at the moment
+            </p>
+          </div>
+          <NewNoteButton />
+        </div>
       </Item>
-      <div className="cards">
-        {notes.map((note) => (
-          <Item key={note.id} style={{ height: "100%" }}>
-            <NoteCard note={note} />
-          </Item>
-        ))}
-      </div>
+      <Gallery notes={notes} />
     </Screen>
   );
 }

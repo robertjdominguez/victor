@@ -238,6 +238,16 @@ h1 {
   margin: 0 0 32px;
 }
 
+/* The notes' head: the words left, New note riding the right edge over
+   the gallery. Flex, top-aligned, full row width — no absolute
+   positioning, nothing that can drift from the content it sits over. */
+.notes-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
 .lede {
   color: #a6adc8; /* subtext0 */
   font-size: 15px;
