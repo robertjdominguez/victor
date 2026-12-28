@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getNote, NoteNotFound, ServerUnreachable, serverUrl } from "@/api";
+import { NoteBody } from "@/markdown";
 import type { Note } from "@victor/notes";
 import { Item, Screen } from "@/stage";
 
@@ -8,9 +9,9 @@ export const metadata: Metadata = { title: "Note" };
 
 // A single note, at /notes/[id]: the note itself, from `GET /notes/[id]`
 // on @victor/server's wire, validated against the domain's contract.
-// The body is free-form text — convention markdown, owned by whoever
-// wrote it; rendering it as pre-wrapped text for now, and a renderer at
-// this seam later when the need says so.
+// The body is markdown by the domain's convention and is rendered here,
+// GitHub-flavored, by the renderer at this seam (src/markdown.tsx); raw
+// HTML it carries is dropped, not rendered.
 //
 // All three shapes of this page — the note, the missing note, the silent
 // server — cascade in on the same Stage (src/stage.tsx), so a mistake
@@ -80,7 +81,7 @@ export default async function NotePage({
         <h1>{note.title}</h1>
       </Item>
       <Item>
-        <p className="note-body">{note.body}</p>
+        <NoteBody body={note.body} />
       </Item>
       <Item>
         <p className="meta">
