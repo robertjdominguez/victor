@@ -37,18 +37,23 @@ is a choice, not a fact — the domain does not know which one.
 ## Development environment
 
 `just serve` runs the domain as a raw process; the development environment runs
-it the way it ships — in a container, on a fixed port:
+it the way it ships — in a container, on a fixed port — and then steps into the
+ui's loop:
 
 ```sh
-just dev       # build the image, start compose, wait until healthy
-just dev-down  # stop it (its state is kept)
+just dev       # build + start the in-side (healthy), then the ui in dev mode — edit `ui/` and it hot-reloads
+just dev-down  # stop the stack (its state is kept)
 just dev-clean # stop it and wipe its state
 ```
 
-The port comes from `.env` (`DEV_PORT`, copied from `.env.example` on first
-run); `just dev` prints the URL — `http://localhost:3000` by default. Then drive
-the wire by hand: `requests/notes.http` walks the whole `/notes` contract top to
-bottom, with each expected response captured next to its request.
+The ports come from `.env` (`DEV_PORT`, `DEV_UI_PORT`, copied from
+`.env.example` on first run); `just dev` prints the URLs —
+`http://localhost:3000` for the wire, `http://localhost:3001` for the ui, by
+default. The ui runs in dev mode: edit under `ui/` and the browser refreshes
+without a rebuild — that is the loop. Stop it with Ctrl-C and the stack stays
+up, to be driven by hand: `requests/notes.http` walks the whole `/notes`
+contract top to bottom, with each expected response captured next to its
+request.
 
 ## Contributing
 

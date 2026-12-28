@@ -36,10 +36,10 @@ just test            # every suite in the workspace
 just serve           # run the server on an ephemeral port, printed at boot
 just prettier        # format code and prose (run before committing)
 just prettier-check  # verify formatting without writing (what CI runs)
-just dev             # dev environment: container, fixed ports (server + web ui), scratch state
-just dev-down        # stop it, keep its state
-just dev-clean       # stop it and wipe its state
-just ui              # web ui (ui/, Next.js): dev mode, prints its URL
+just dev             # dev environment: the in-side up (fixed ports, scratch state), then the ui dev loop (HMR)
+just dev-down        # stop the stack, keep its state
+just dev-clean       # stop the stack and wipe its state
+just ui              # the web ui loop alone (Next.js dev mode, HMR), with or without the stack
 just e2e             # ui end-to-end journeys against the dev environment, recorded
 ```
 

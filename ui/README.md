@@ -7,7 +7,8 @@ not a rewrite.
 ## Layout
 
 - `app/` — the pages, one folder per domain. The home reads the store and says
-  plainly when there is no server.
+  plainly when there is no server; `/notes` lists the notes, each one a real
+  `Note`.
 - `src/` — the clients of the wire. Every response is validated against the
   domain's contract (`@victor/notes`), so a page can only ever hold a real
   `Note`.
