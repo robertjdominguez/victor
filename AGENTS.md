@@ -36,11 +36,10 @@ just test            # every suite in the workspace
 just serve           # run the server on an ephemeral port, printed at boot
 just prettier        # format code and prose (run before committing)
 just prettier-check  # verify formatting without writing (what CI runs)
-just dev             # dev environment: container, fixed ports (server + web ui), scratch state
-just dev-down        # stop it, keep its state
-just dev-clean       # stop it and wipe its state
-just ui              # web ui (ui/, Next.js): dev mode, prints its URL
-just e2e             # ui end-to-end journeys against the dev environment, recorded
+just dev             # dev environment: the in-side up (fixed ports, scratch state), then the ui dev loop (HMR)
+just dev-down        # stop the stack, keep its state
+just dev-clean       # stop the stack and wipe its state
+just ui              # the web ui loop alone (Next.js dev mode, HMR), with or without the stack
 ```
 
 The dev environment's port comes from `.env` (`DEV_PORT`), copied from
@@ -68,17 +67,6 @@ One change, one seam. Identify the seam before writing a line:
 
 If a change seems to require two seams, it is two changes.
 
-## Testing
-
-- Test first, in the same seam the behavior will live in.
-- Two layers, both green: domain tests (the service, a fake storage, no server)
-  and transport tests (a real server, ephemeral storage). Storage adapters are
-  proven by the domain's contract suite, unchanged.
-- Fixtures come from the domain schemas (zod arbitraries), never hand-copied.
-- The ui is proven end-to-end: a real browser walks the journeys against the dev
-  environment (`just e2e`), and every run records a video under
-  `ui/test-results/`.
-- Done means `bun test` passes. Show the output, not a summary of it.
 
 ## Pull requests
 
@@ -96,9 +84,9 @@ story.
     the problem.
   - **After** — how things changed: how the same journey goes now.
 - A PR that changes the ui carries a Playwright recording demonstrating the
-  change, attached to the body: `just e2e` leaves the journey's video under
-  `ui/test-results/`, and that is what drops next to the After section. The
-  reader sees the change; they are not merely told about it.
+  change, attached to the body: the spec's video under `ui/test-results/` is
+  what drops next to the After section. The reader sees the change; they are not
+  merely told about it.
 - No file lists, no test results — the diff and the suite already carry both;
   the body is for the reader, not the changelog.
 - No narrow wrap either: the 80-column hold applies to prose in the repo, not to

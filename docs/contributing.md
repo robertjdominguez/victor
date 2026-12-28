@@ -28,17 +28,19 @@ bun test             # run the test suite
 ## Development loop
 
 `just serve` runs the domain as a raw process on an ephemeral port — enough to
-watch one request. To drive the server the way it ships, bring up the dev
-environment (a container, a fixed port, persistent-but-scratch state):
+watch one request. To drive things the way they ship, bring up the dev
+environment and step into its loop: the in-side in containers (fixed ports,
+persistent-but-scratch state) and the web ui in dev mode, so an edit under `ui/`
+hot-reloads in the browser:
 
 ```sh
-just dev       # build the image, start compose, wait until healthy
-just dev-down  # stop it, keep its state
+just dev       # build + start the in-side (healthy), then the ui in dev mode
+just dev-down  # stop the stack, keep its state
 just dev-clean # stop it and wipe the state
 ```
 
-The port comes from `.env` (`DEV_PORT`, copied from `.env.example` on first
-run); `just dev` prints the URL. The note store is a volume: it survives
+The ports come from `.env` (`DEV_PORT`, copied from `.env.example` on first
+run); `just dev` prints the URLs. The note store is a volume: it survives
 `dev-down` and is destroyed by `dev-clean`. Treat it as scratch —
 `requests/notes.http` is written to be run against a fresh one, top to bottom.
 
