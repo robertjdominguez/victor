@@ -26,6 +26,14 @@ export class ServerUnreachable extends Error {
   }
 }
 
+/** The server is reachable, but the id is not a note it holds. */
+export class NoteMissing extends Error {
+  constructor(path: string) {
+    super(path);
+    this.name = "NoteMissing";
+  }
+}
+
 async function get(path: string): Promise<unknown> {
   let res: Response;
   try {
@@ -36,6 +44,7 @@ async function get(path: string): Promise<unknown> {
     );
   }
   if (!res.ok) {
+    if (res.status === 404) throw new NoteMissing(path);
     throw new Error(`the wire answered ${res.status} for ${path}`);
   }
   return res.json();
@@ -44,4 +53,9 @@ async function get(path: string): Promise<unknown> {
 /** The notes, whole: every note the server holds. */
 export async function listNotes(): Promise<Note[]> {
   return NoteSchema.array().parse(await get("/notes"));
+}
+
+/** The one note under its id. */
+export async function getNote(id: string): Promise<Note> {
+  return NoteSchema.parse(await get(`/notes/${id}`));
 }

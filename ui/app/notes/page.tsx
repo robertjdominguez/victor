@@ -1,4 +1,4 @@
-import { Card, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Card, Stack, Text, Title } from "@mantine/core";
 import type { Note } from "@victor/notes";
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
 
@@ -46,9 +46,16 @@ export default async function NotesPage() {
             {notes.map((note) => (
               <Card key={note.id} padding="md">
                 <Stack gap={4}>
-                  <Text fw={500}>{note.title}</Text>
+                  <Anchor href={`/notes/${note.id}`} fw={500}>
+                    {note.title}
+                  </Anchor>
                   {note.body.length > 0 ? (
-                    <Text c="dimmed" style={{ whiteSpace: "pre-wrap" }}>
+                    <Text
+                      c="dimmed"
+                      size="sm"
+                      style={{ whiteSpace: "pre-wrap" }}
+                      lineClamp={2}
+                    >
                       {note.body}
                     </Text>
                   ) : (

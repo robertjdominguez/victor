@@ -30,4 +30,16 @@ test("the list shows the notes made over the wire", async ({
     await expect(page.getByText(note.title)).toBeVisible();
     await expect(page.getByText(note.body)).toBeVisible();
   }
+
+  // and the list is a door: each title is an anchor to the note itself,
+  // and the note's page is the whole note, with a way back.
+  await page.getByRole("link", { name: made[0].title }).click();
+  await expect(page).toHaveURL(/\/notes\//);
+  await expect(
+    page.getByRole("heading", { name: made[0].title }),
+  ).toBeVisible();
+  await expect(page.getByText(made[0].body)).toBeVisible();
+  await page.getByRole("link", { name: "all notes" }).click();
+  await expect(page).toHaveURL("/notes");
+  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
 });

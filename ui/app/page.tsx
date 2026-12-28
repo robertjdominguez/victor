@@ -1,4 +1,4 @@
-import { Stack, Text, Title } from "@mantine/core";
+import { Anchor, Stack, Title } from "@mantine/core";
 import type { Note } from "@victor/notes";
 import { listNotes, ServerUnreachable, serverUrl } from "@/api";
 
@@ -10,9 +10,9 @@ export default async function Home() {
       <Title order={1} ta="center">
         Victor
       </Title>
-      <Text c="dimmed" ta="center" size="lg">
-        The web face of the notes domain.
-      </Text>
+      <Anchor href="/notes" target="_self">
+        Notes
+      </Anchor>
     </Stack>
   );
 }
