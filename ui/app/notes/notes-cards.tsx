@@ -1,35 +1,20 @@
 import Link from "next/link";
-import { Card, Text } from "@mantine/core";
 import type { Note } from "@victor/notes";
-import { mocha } from "@/catppuccin";
 
-// One note: a Mantine Card on the Mocha surfaces — the title links to
-// /notes/[id], the body teases in two lines, and the dates sit quiet
-// below. Plain presentation, so the page keeps its data and this keeps
-// its shape; the cascade that carries it in is the Stage (src/stage.tsx)
-// that wraps it.
+// One note, as the house card (app/globals.css): the whole card is the
+// link — one anchor, no nesting — so on a phone the whole surface is the
+// tap, not just the headline. The card keeps three voices (title, body,
+// meta, the rail's own steps) and spends none of the accent; that stays
+// with the rail, one spend. The Stage (src/stage.tsx) still carries it
+// in.
 export function NoteCard({ note }: { note: Note }) {
   return (
-    <Card
-      withBorder
-      style={{
-        backgroundColor: mocha.base,
-        borderColor: mocha.surface0,
-        padding: "1rem",
-        height: "100%",
-      }}
-    >
-      <Text size="lg" fw={600}>
-        <Link href={`/notes/${note.id}`} style={{ color: "inherit" }}>
-          {note.title}
-        </Link>
-      </Text>
-      <Text mt="xs" size="sm" color={mocha.subtext0} lineClamp={2}>
-        {note.body}
-      </Text>
-      <Text mt="sm" size="xs" color={mocha.overlay1}>
+    <Link href={`/notes/${note.id}`} className="card">
+      <span className="card-title">{note.title}</span>
+      <span className="card-body">{note.body}</span>
+      <time className="card-meta" dateTime={note.createdAt}>
         {new Date(note.createdAt).toLocaleDateString()}
-      </Text>
-    </Card>
+      </time>
+    </Link>
   );
 }
