@@ -189,6 +189,7 @@ body {
 @media (min-width: 992px) {
   .frame {
     grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto;
   }
 
   .topbar,
@@ -213,13 +214,13 @@ body {
    <main> is the area of the route that changes, so it is named "route",
    and the two arcs below find it. (React's RouteView performs the move
    itself; it does not name the region, so we do.)
-   The stage is a grid item, and a stretched grid item sizes to its
-   content's longest line unless told otherwise — one unsplittable teaser
-   would push it past its track and out of the page. So it is told:
-   at most the track, at most 980, whichever is less. */
+   The stage is a grid item and stretch keeps it filling its track; the
+   cap is the only sizing down — at most the track, at most 980,
+   whichever is less. Auto margins are the trap: they take precedence
+   over stretch, sizing the stage to its content and parking it in the
+   middle of the track, so the stage has none. */
 .shell {
   max-width: min(980px, 100%);
-  margin: 0 auto;
   padding: 48px 32px 72px;
   view-transition-name: route;
 }
