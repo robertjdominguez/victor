@@ -241,10 +241,166 @@ h1 {
   margin: 0 0 24px;
 }
 
-.note-body {
-  white-space: pre-wrap;
-  margin: 0 0 10px;
+.note-markdown {
+  font-size: 16px;
   line-height: 1.65;
+}
+
+/* The rendered body. The house's voices, one voice at a time: text on
+   the three steps the rail walks, headings in h1's voice but below the
+   page's own, and depth in tone — base where something is set off, never
+   a bar at an edge. Spacing on the 8px scale; radii on the house scale
+   (8 inside, 12 out). A breath before a section beats a divider. */
+
+.note-markdown > * + * {
+  margin-top: 16px;
+}
+
+.note-markdown h1,
+.note-markdown h2,
+.note-markdown h3,
+.note-markdown h4,
+.note-markdown h5,
+.note-markdown h6 {
+  margin: 24px 0 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.note-markdown h1,
+.note-markdown h2 {
+  font-size: 22px;
+}
+
+.note-markdown h3 {
+  font-size: 19px;
+}
+
+.note-markdown h4 {
+  font-size: 17px;
+}
+
+.note-markdown h5 {
+  font-size: 16px;
+}
+
+.note-markdown h6 {
+  color: #a6adc8; /* subtext0 */
+  font-size: 15px;
+}
+
+.note-markdown ul,
+.note-markdown ol {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.note-markdown li + li {
+  margin-top: 8px;
+}
+
+.note-markdown li::marker {
+  color: #7f849c; /* subtext1 */
+}
+
+.note-markdown li.contains-task-list {
+  list-style: none;
+}
+
+.note-markdown input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  accent-color: #a6adc8; /* subtext0 — the accent stays the rail's */
+  cursor: default;
+  vertical-align: -2px;
+}
+
+.note-markdown a {
+  color: #b4befe; /* the accent, spent where it points */
+  text-decoration: none;
+}
+
+.note-markdown a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.note-markdown code {
+  background: #181825; /* base */
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.note-markdown pre {
+  background: #181825; /* base */
+  border-radius: 12px;
+  padding: 16px 20px;
+  overflow-x: auto;
+}
+
+.note-markdown pre code {
+  background: none;
+  padding: 0;
+  font-size: 14px;
+  overflow-wrap: normal;
+}
+
+.note-markdown blockquote {
+  background: #181825; /* base — tone, not a bar at the edge */
+  border-radius: 12px;
+  padding: 16px 20px;
+  color: #a6adc8; /* subtext0 */
+}
+
+.note-markdown blockquote > * + * {
+  margin-top: 8px;
+}
+
+.note-markdown table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.note-markdown th,
+.note-markdown td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #313244; /* surface0 */
+  text-align: left;
+}
+
+.note-markdown th {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.note-markdown tr:last-child th,
+.note-markdown tr:last-child td {
+  border-bottom: none;
+}
+
+.note-markdown hr {
+  border: 0;
+  height: 1px;
+  background: #313244; /* surface0 */
+}
+
+.note-markdown img {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.note-markdown strong {
+  font-weight: 600;
+}
+
+.note-markdown del {
+  color: #a6adc8; /* subtext0 — what is gone reads quiet */
 }
 
 /* The cards: the house's one raised surface, shared by the index and the
