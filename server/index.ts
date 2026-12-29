@@ -7,8 +7,9 @@ import {
   createAgentMemoryStorage,
   createOllamaModelClient,
 } from "@victor/storage";
-import { createNotesRoutes, type NotesRoutes } from "./routes.ts";
-import { createAgentRoutes, buildNotesTools, type AgentRoutes } from "./agent-routes.ts";
+import { createNotesRoutes } from "./routes.ts";
+import { createAgentRoutes, buildNotesTools } from "./agent-routes.ts";
+import type { HttpRoutes } from "./http-routes.ts";
 
 /**
  * `dir`, `store`, `databaseUrl`: how a face composes the notes domain.
@@ -172,11 +173,10 @@ function composeAgentService(
  * protocol (the routes), and the socket (Bun.serve) are each a swappable
  * piece. It returns the base URL: the one promise the server makes.
  *
- * When the agent domain is enabled, the fetch handler dispatches notes
- * first (which owns /notes/*), then agent (which owns /agent/*), then 404.
- * Notes routes check their own prefix first and return a 404 for anything
- * that isn't /notes/*, so the notes 404 is a safe signal to try the agent
- * routes next. This ordering deliberately favors the established domain.
+ * The root dispatches over an HttpRoutes registry. Notes is always present;
+ * the agent route object is added when a model is configured. The root does
+ * not name any domain: each route object carries its domain, its match
+ * rule, and its handler, so adding a domain is an additive change.
  */
 export function createServer(options: ServerOptions = {}): string {
   const notesService = composeNotesService(options);
@@ -192,30 +192,43 @@ export function createServer(options: ServerOptions = {}): string {
 
   const log = (error: unknown) => console.error(error);
 
-  const notesRoutes = createNotesRoutes({
-    service: notesService,
-    log,
-    cors: corsConfig,
-  });
-
   const agentService = composeAgentService(notesService, options);
-  const agentRoutes: AgentRoutes | null = agentService
-    ? createAgentRoutes({ service: agentService, log, cors: corsConfig })
-    : null;
+  const routes: HttpRoutes[] = [
+    createNotesRoutes({
+      service: notesService,
+      log,
+      cors: corsConfig,
+    }),
+  ];
 
-  const dispatch = async (req: Request, url: URL): Promise<Response> => {
-    const path = url.pathname;
+  if (agentService) {
+    routes.push(
+      createAgentRoutes({
+        service: agentService,
+        log,
+        cors: corsConfig,
+      }),
+    );
+  }
 
-    // Route /agent/* to the agent routes when the agent domain is enabled,
-    // before trying notes. Agent routes handle their own 404 for unknown
-    // paths under /agent, and notes handles everything else.
-    if (agentRoutes && (path === "/agent" || path.startsWith("/agent/"))) {
-      return agentRoutes.handle(req, url);
-    }
-
-    // Everything else (notes paths, unknown paths not belonging to agent)
-    // goes through the notes routes first.
-    return notesRoutes.handle(req, url);
+  const dispatch = (req: Request, url: URL): Promise<Response> => {
+    const route = routes.find((r) => r.matches(url));
+    if (route) return route.handle(req, url);
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "UNKNOWN_PATH",
+            message: "unknown resource",
+            issues: [],
+          },
+        }),
+        {
+          status: 404,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
   };
 
   const server = Bun.serve({
