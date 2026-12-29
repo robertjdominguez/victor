@@ -94,13 +94,15 @@ export interface AgentServiceOptions {
   clock?: () => Date;
 }
 
+export type StepCallback = (step: AgentStep) => void;
+
 export interface AgentService {
   /**
    * Run the harness for a goal. Returns the finished run.
    * Throws AgentError for terminal technical failures (the model's
    * client gave up) — the run may still be stored with status failed.
    */
-  run(input: RunInput): Promise<AgentRun>;
+  run(input: RunInput, onStep?: StepCallback): Promise<AgentRun>;
   /** fetch a prior run by id, as persisted by the storage port */
   get(runId: string): Promise<unknown | null>;
 }
@@ -137,7 +139,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
   };
 
   return {
-    async run(input) {
+    async run(input, onStep) {
       RunSchema.parse(input);
       const startedAt = clock();
       const runId = crypto.randomUUID();
@@ -175,9 +177,10 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
         }
 
         if (completion.kind === "answer") {
-          const step = { kind: "answer", summary: completion.text };
+          const step = { kind: "answer" as const, summary: completion.text };
           steps.push(step);
           ctx.push(step);
+          onStep?.(step);
           const run = {
             goal,
             status: "completed" as const,
@@ -214,7 +217,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
         }
         const toolDef = toolOf(name);
         const step = {
-          kind: "tool",
+          kind: "tool" as const,
           tool: {
             name: toolDef.name,
             description: toolDef.description,
@@ -226,6 +229,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
         };
         steps.push(step);
         ctx.push(step);
+        onStep?.(step);
       }
 
       // max-steps reached: the model never finished; the harness says so.
