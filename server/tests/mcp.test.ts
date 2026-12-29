@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { NoteSchema } from "@victor/notes";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { bindToolset, createMcpServer, createToolset } from "./mcp.ts";
+import { bindToolset, createMcpServer, createToolset } from "../mcp.ts";
 
 /**
  * The transport layer, tested through the wire — the MCP protocol's

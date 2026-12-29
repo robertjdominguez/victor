@@ -11,7 +11,7 @@ import {
   createAgentMemoryStorage,
   createNotesMemoryStorage,
 } from "@victor/storage";
-import { createAgentRoutes, buildNotesTools } from "./http/agent-routes.ts";
+import { createAgentRoutes, buildNotesTools } from "../http/agent-routes.ts";
 
 /**
  * A scripted model that emits a known sequence of completions.

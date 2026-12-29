@@ -125,10 +125,10 @@ victor/
     http/agent-routes.ts      # the /agent HTTP adapter
     mcp.ts                    # the MCP entry point: the tool registry (stdio)
     mcp/notes.ts              # the notes registrar — one module per domain
-    mcp.test.ts               # the MCP layer, tested through the wire
-    server.test.ts            # the notes HTTP layer, tested through the wire
-    e2e.search.test.ts        # the search HTTP layer, tested through the wire
-    agent.test.ts             # the agent HTTP layer, tested through the wire
+    tests/mcp.test.ts         # the MCP layer, tested through the wire
+    tests/server.test.ts      # the notes HTTP layer, tested through the wire
+    tests/e2e.search.test.ts  # the search HTTP layer, tested through the wire
+    tests/agent.test.ts       # the agent HTTP layer, tested through the wire
     Dockerfile                # the dev environment's server
   justfile
   .prettierrc
@@ -139,8 +139,8 @@ victor/
 
 Everything is developed test-first with `bun:test`, in two layers: domain tests
 (service + a fake storage, no server involved) and wire tests (a real server,
-ephemeral storage) — both faces: the HTTP suite in `server.test.ts` and the MCP
-suite in `mcp.test.ts`. A domain is not done until all of them are green.
+ephemeral storage) — both faces: the HTTP suite in `tests/server.test.ts` and
+the MCP suite in `tests/mcp.test.ts`. A domain is not done until all of them
 Storage implementations join the same discipline by being proven, unchanged, by
 the shared contract suite in `storage/contract.ts`: memory and JSON always, and
 Postgres whenever a scratch database is supplied through `NOTES_DATABASE_URL`.

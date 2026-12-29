@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { createNotesService } from "@victor/notes";
-import { createNotesMemoryStorage } from "../storage/memory/notes.ts";
-import { createNotesRoutes } from "./http/routes.ts";
+import { createNotesMemoryStorage } from "../../storage/memory/notes.ts";
+import { createNotesRoutes } from "../http/routes.ts";
 
 test("GET /notes/search?q=donut finds it", async () => {
   const service = createNotesService({ storage: createNotesMemoryStorage() });
