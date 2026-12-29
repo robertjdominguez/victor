@@ -15,7 +15,7 @@ import { registerAgentTools } from "./mcp/agent.ts";
  * The MCP face: the domains' contracts spoken over one more protocol,
  * for agent clients that speak tool calls.
  *
- * The same discipline as routes.ts: the adapter maps and the domain
+ * The same discipline as the HTTP adapters: the adapter maps and the domain
  * decides — the core here knows no domain names; each domain contributes
  * one registrar (a module in ./mcp/), and a face is a registry of those
  * registrations. Adding a domain to this face is one module and one

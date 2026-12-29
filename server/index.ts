@@ -7,8 +7,8 @@ import {
   createAgentMemoryStorage,
   createOllamaModelClient,
 } from "@victor/storage";
-import { createNotesRoutes } from "./routes.ts";
-import { createAgentRoutes, buildNotesTools } from "./agent-routes.ts";
+import { createNotesRoutes } from "./http/routes.ts";
+import { createAgentRoutes, buildNotesTools } from "./http/agent-routes.ts";
 import type { HttpRoutes } from "./http-routes.ts";
 
 /**
