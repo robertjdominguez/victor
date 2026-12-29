@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardFooter, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { VimNoteEditor } from '@/components/vim-note-editor'
 import { useNotesStore } from '@/hooks/notes-store'
 import { describeError } from '@/lib/describe-error'
 import { Markdown } from '@/components/markdown'
@@ -73,7 +73,7 @@ export function NoteDetail({ id }: { id: string }) {
   const viewTitle = n.title
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-6">
+    <main className="mx-auto flex w-full flex-1 flex-col px-4 pt-6">
       <header className="flex items-center justify-between gap-4 py-4">
         <Button variant='ghost' size='sm' onClick={() => router.push('/')}>
           <ArrowLeft strokeWidth={2} className='mr-1' />
@@ -171,17 +171,22 @@ export function NoteDetail({ id }: { id: string }) {
             <Label className='sr-only' htmlFor='note-body'>
               Body
             </Label>
-            <Textarea
-              id='note-body'
-              aria-label='Body'
-              className='min-h-[240px] resize-y text-base leading-relaxed'
-              value={body}
-              placeholder='More detail — optional.'
-              onChange={e => {
-                setBody(e.target.value)
+            <VimNoteEditor
+              key={n.id}
+              initial={body}
+              onChange={(next) => {
+                setBody(next)
                 setDirty(true)
               }}
+              onDirty={() => setDirty(true)}
+              onSave={() => void save()}
             />
+            <p className='px-1 text-xs text-muted-foreground'>
+              <kbd>i</kbd> insert ·{' '}
+              <kbd>Esc</kbd> normal ·{' '}
+              <kbd>:</kbd> command ·{' '}
+              <kbd>Ctrl/⌘S</kbd> save
+            </p>
           </div>
         </Card>
       )}

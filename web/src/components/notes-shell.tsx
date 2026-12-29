@@ -15,7 +15,7 @@ export function NotesShell() {
   const [newOpen, setNewOpen] = React.useState(false);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-6">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pt-6">
       <header className="flex items-start justify-between gap-4 py-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
