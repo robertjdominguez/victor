@@ -5,10 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardFooter, CardHeader } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { NoteForm } from '@/components/note-form'
 import { useNotesStore } from '@/hooks/notes-store'
 import { describeError } from '@/lib/describe-error'
 import { Markdown } from '@/components/markdown'
@@ -25,6 +22,26 @@ export function NoteDetail({ id }: { id: string }) {
   const [body, setBody] = React.useState(note?.body ?? '')
   const [dirty, setDirty] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
+
+  // When in view mode, pressing `i` enters edit mode (vim convention:
+  // enter insert mode). The editor gets initial focus.
+  const [focusEditor, setFocusEditor] = React.useState(false)
+
+  React.useEffect(() => {
+    if (mode !== 'view') return
+    function handler(e: KeyboardEvent) {
+      // Ignore if the user is typing in a form element (unlikely in view mode
+      // but be safe).
+      if (e.target !== document.body) return
+      if (e.key === 'i' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        setFocusEditor(true)
+        setMode('edit')
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [mode])
 
   // When the store's note changes underneath us and the form is
   // pristine (no typing yet), follow it. If the user had typed, the
@@ -73,7 +90,7 @@ export function NoteDetail({ id }: { id: string }) {
   const viewTitle = n.title
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pt-6">
+    <main className="mx-auto flex h-full w-full flex-1 flex-col px-4 pb-4 pt-6">
       <header className="flex items-center justify-between gap-4 py-4">
         <Button variant='ghost' size='sm' onClick={() => router.push('/')}>
           <ArrowLeft strokeWidth={2} className='mr-1' />
@@ -100,6 +117,7 @@ export function NoteDetail({ id }: { id: string }) {
                   setTitle(n.title)
                   setBody(n.body)
                   setDirty(false)
+                  setFocusEditor(false)
                   setMode('view')
                 }}
               >
@@ -143,47 +161,30 @@ export function NoteDetail({ id }: { id: string }) {
           <Markdown body={viewBody} />
         </article>
       ) : (
-        <Card className='gap-5'>
-          <CardHeader className='grid-rows-[auto_auto] gap-1'>
-            <Label className='sr-only' htmlFor='note-title'>
-              Title
-            </Label>
-            <Input
-              id='note-title'
-              aria-label='Title'
-              className='h-auto border-none bg-transparent px-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0'
-              value={title}
-              placeholder='Title'
-              onChange={e => {
-                setTitle(e.target.value)
-                setDirty(true)
-              }}
-            />
-            <CardDescription>
+        <NoteForm
+          title={title}
+          body={body}
+          dirty={dirty}
+          saving={saving}
+          subtitle={
+            <>
               created{' '}
               {new Date(n.createdAt).toLocaleString('en-US', {
                 timeZone: 'UTC',
               })}
               {dirty && ' — unsaved changes'}
-            </CardDescription>
-          </CardHeader>
-          <div className='flex flex-col gap-1 px-(--card-spacing) pb-2'>
-            <Label className='sr-only' htmlFor='note-body'>
-              Body
-            </Label>
-            <Textarea
-              id='note-body'
-              aria-label='Body'
-              className='min-h-[240px] resize-y text-base leading-relaxed'
-              value={body}
-              placeholder='More detail — optional.'
-              onChange={e => {
-                setBody(e.target.value)
-                setDirty(true)
-              }}
-            />
-          </div>
-        </Card>
+            </>
+          }
+          editorKey={n.id}
+          focusEditor={focusEditor}
+          onTitleChange={setTitle}
+          onBodyChange={setBody}
+          onDirty={() => setDirty(true)}
+          onSave={() => void save().then(() => {
+            setFocusEditor(false)
+            setMode('view')
+          })}
+        />
       )}
     </main>
   )
