@@ -3,8 +3,11 @@ set dotenv-load
 # Run the api in the foreground.
 # Store: the value of NOTES_STORE (default: json on disk at ./notes).
 # Set NOTES_STORE=memory for the RAM store.
+# NOTES_CORS_ORIGIN: the origins allowed in from a browser. Defaults to the
+# on-machine web origin; override from your environment (e.g. the tailnet /
+# ts.net origins in .env) for remote dev.
 dev:
-    NOTES_CORS_ORIGIN="http://localhost:${DEV_UI_PORT:-3001}" \
+    NOTES_CORS_ORIGIN="${NOTES_CORS_ORIGIN:-http://localhost:${DEV_UI_PORT:-3001}}" \
     PORT="${DEV_PORT:-3000}" bun --watch server/index.ts
 
 # Run the ui in the foreground.
