@@ -1,8 +1,4 @@
-import {
-  NetworkError,
-  NotesApiError,
-  type ApiIssue,
-} from "@/lib/notes-api";
+import { NetworkError, NotesApiError, type ApiIssue } from "@/lib/notes-api";
 
 /**
  * A failure, in the voice the UI speaks. The API's error contract is

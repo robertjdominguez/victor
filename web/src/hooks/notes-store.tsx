@@ -95,7 +95,9 @@ export function NotesStoreProvider({
   );
 
   return (
-    <NotesStoreContext.Provider value={value}>{children}</NotesStoreContext.Provider>
+    <NotesStoreContext.Provider value={value}>
+      {children}
+    </NotesStoreContext.Provider>
   );
 }
 

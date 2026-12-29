@@ -6,7 +6,11 @@ import { DetailClient } from "@/components/detail-client";
  * store itself is client-only — you cannot `useContext` in a server
  * component.
  */
-export default async function NotePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NotePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
 
   // `notFound()` is the canonical "we do not have this note" — but the

@@ -26,7 +26,9 @@ export const metadata: Metadata = {
  * API is down — pass null and the UI says so (the store's `loaded`
  * flips to false and the page shows a "couldn't load" state).
  */
-async function loadInitialNotes(): Promise<import("@/lib/notes-api").Note[] | null> {
+async function loadInitialNotes(): Promise<
+  import("@/lib/notes-api").Note[] | null
+> {
   try {
     return await notesApi.list();
   } catch {

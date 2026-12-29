@@ -1,10 +1,21 @@
-import { NotesShell } from "@/components/notes-shell";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 /**
- * The list page is server-side (layout has already fetched the
- * initial note list into the store). The shell is client: it renders
- * the header, the "New" affordance, and the reactive list.
+ * The index is a front door, not a page. It tells the user where
+ * they are, gives them the route to the section, and then gets out
+ * of their way. No data, no fetch, no state.
  */
 export default function Home() {
-  return <NotesShell />;
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6">
+      <h1 className="text-4xl font-semibold tracking-tight">Victor</h1>
+      <p className="text-sm text-muted-foreground">
+        A notes app. The notes live a screen away.
+      </p>
+      <Button asChild size="lg">
+        <Link href="/notes">Notes</Link>
+      </Button>
+    </main>
+  );
 }
