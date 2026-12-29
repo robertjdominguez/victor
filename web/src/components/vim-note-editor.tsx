@@ -88,7 +88,8 @@ const highlight = syntaxHighlighting(
 const theme = EditorView.theme(
   {
     "&": {
-      height: "100%",
+      flex: "1 1 0",
+      minHeight: "0",
       fontSize: "0.9375rem",
       // Beat CodeMirror's base theme, which paints `.cm-editor` itself.
       // `!important` is required because CM6 emits its base rules via a
@@ -156,6 +157,7 @@ export interface VimNoteEditorProps {
   onChange: (next: string) => void;
   onDirty: () => void;
   onSave: () => void;
+  autoFocus?: boolean;
 }
 
 // The body is a vim-mode CodeMirror 6 editor. It owns its own state after
@@ -167,6 +169,7 @@ export function VimNoteEditor({
   onChange,
   onDirty,
   onSave,
+  autoFocus = true,
 }: VimNoteEditorProps) {
   // Keep the save handler fresh without rebuilding the extension set each
   // render — reconfiguring on every render would drop vim's key state.
@@ -206,9 +209,10 @@ export function VimNoteEditor({
 
   return (
     <CodeMirror
-      className="font-mono"
+      className="font-mono flex-1 min-h-0"
+      style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minHeight: "0" }}
       value={initial}
-      autoFocus
+      autoFocus={autoFocus}
       extensions={extensions}
       basicSetup={{
         lineNumbers: true,
