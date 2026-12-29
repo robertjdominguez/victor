@@ -144,4 +144,46 @@ describe("run", () => {
     expect(run.status).toBe("max-steps");
     expect(run.steps.length).toBe(2);
   });
+
+  test("onStep: called for each tool step and the answer step, in order", async () => {
+    const storage = fakeStorage();
+    const svc = createAgentService({
+      tools: [NOTE_TOOL],
+      model: scriptedModel([
+        { kind: "tool", tool: { name: "notes_create", args: { title: "hi" } } },
+        { kind: "answer", text: "saved" },
+      ]),
+      storage,
+      clock: at(T0),
+    });
+    const seen: string[] = [];
+    await svc.run(
+      { goal: "save this" },
+      (step) => seen.push(step.kind as string),
+    );
+    expect(seen).toEqual(["tool", "answer"]);
+  });
+
+  test("onStep: receives the full step object, not just the kind", async () => {
+    const storage = fakeStorage();
+    const svc = createAgentService({
+      tools: [NOTE_TOOL],
+      model: scriptedModel([
+        { kind: "tool", tool: { name: "notes_create", args: { title: "hi" } } },
+        { kind: "answer", text: "saved" },
+      ]),
+      storage,
+      clock: at(T0),
+    });
+    const steps: unknown[] = [];
+    await svc.run(
+      { goal: "save this" },
+      (step) => steps.push(step),
+    );
+    const toolStep = steps[0] as Record<string, unknown>;
+    expect(toolStep.kind).toBe("tool");
+    expect(toolStep.isError).toBe(false);
+    const answerStep = steps[1] as Record<string, unknown>;
+    expect(answerStep.kind).toBe("answer");
+  });
 });
