@@ -1,5 +1,5 @@
 import { NotesError, type NotesService } from "@victor/notes";
-import type { HttpRoutes } from "./http-routes.ts";
+import type { HttpRoutes } from "../http-routes.ts";
 
 /**
  * The HTTP face: a translation from requests to the service's
