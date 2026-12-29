@@ -25,9 +25,9 @@ export function NoteCard({ note }: { note: Note }) {
   return (
     <article
       aria-label={note.title}
-      className="flex flex-col items-start justify-between gap-3 rounded-xl border border-border/50 bg-card p-5"
+      className="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-card p-5"
     >
-      <div>
+      <div className="min-w-0">
         <h3 className="truncate text-base font-medium">{note.title}</h3>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Calendar strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
@@ -36,18 +36,16 @@ export function NoteCard({ note }: { note: Note }) {
           </span>
         </p>
       </div>
-      <div className="mt-auto flex items-center justify-end" role="none">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={open}
-          aria-label={`Open note: ${note.title}`}
-          className="group/cursor cursor-pointer"
-        >
-          <span>Open</span>
-          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover/cursor:translate-x-0.5" />
-        </Button>
-      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={open}
+        aria-label={`Open note: ${note.title}`}
+        className="group/cursor shrink-0 cursor-pointer"
+      >
+        <span>Open</span>
+        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover/cursor:translate-x-0.5" />
+      </Button>
     </article>
   );
 }
