@@ -1,13 +1,21 @@
 set dotenv-load
 
-# Run the server, restarting on changes
+# Run the api in the foreground.
+# Store: the value of NOTES_STORE (default: json on disk at ./notes).
+# Set NOTES_STORE=memory for the RAM store.
 dev:
     NOTES_CORS_ORIGIN="http://localhost:${DEV_UI_PORT:-3001}" \
     PORT="${DEV_PORT:-3000}" bun --watch server/index.ts
 
-# Run the web ui, on its own port, restarting on changes
+# Run the ui in the foreground.
 web-dev:
     cd web && bun dev
+
+# Seed the same store the api uses (default: json on disk at ./notes).
+# Idempotent: skips a seed whose title already exists.
+# Run before 'just dev' so the five are on first load.
+seed:
+    bun scripts/seed.ts
 
 
 # Run the tests
