@@ -238,6 +238,85 @@ describe("the store is the choice, not a leak", () => {
   });
 });
 
+describe("CORS: a transport choice, not a domain rule", () => {
+  const corsBase = createServer({
+    store: "memory",
+    port: 0,
+    corsOrigin: "http://localhost:3001",
+  });
+
+  const originHeader = {
+    origin: "http://localhost:3001",
+    "content-type": "application/json",
+  };
+
+  test("an allowed origin gets exactly its own reflection", async () => {
+    const res = await fetch(`${corsBase}/notes`, { headers: originHeader });
+    expect(res.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:3001",
+    );
+    expect(res.headers.get("vary")).toBe("origin");
+  });
+
+  test("disallowed origins get no CORS headers — not the wildcard, not 200", async () => {
+    const res = await fetch(`${corsBase}/notes`, {
+      headers: { origin: "https://example.com" },
+    });
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  test("a preflight is answered with the methods and headers it may use", async () => {
+    const res = await fetch(`${corsBase}/notes`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "http://localhost:3001",
+        "access-control-request-method": "POST",
+      },
+    });
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:3001",
+    );
+    expect(
+      (res.headers.get("access-control-allow-methods") ?? "")
+        .split(",")
+        .some((m) => m.trim() === "POST"),
+    ).toBe(true);
+  });
+
+  test("no origin header (curl, MCP, same-origin): no CORS headers at all", async () => {
+    const res = await fetch(`${corsBase}/notes`);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    expect(res.status).toBe(200);
+  });
+
+  test("a preflight from a disallowed origin is a 404 — not a 204 the browser will then retry", async () => {
+    const res = await fetch(`${corsBase}/notes`, {
+      method: "OPTIONS",
+      headers: {
+        origin: "https://not-allowed.example",
+        "access-control-request-method": "POST",
+      },
+    });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  test("failure responses carry the CORS headers too (the browser needs them to read a 400)", async () => {
+    const res = await fetch(`${corsBase}/notes/does-not-matter`, {
+      headers: originHeader,
+    });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:3001",
+    );
+  });
+
+  afterAll(() => {
+    // The memory server on corsBase keeps its ephemeral port; nothing to clean.
+  });
+});
+
 // The same choice against a real Postgres: a scratch database, wiped over
 // the API before and after, because the table is a shared thing.
 const dsn = process.env.NOTES_DATABASE_URL;
