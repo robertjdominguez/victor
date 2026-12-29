@@ -16,3 +16,4 @@ ui/playwright-report/
 generated, and it lands unformatted — the house's prose is written, not
 emitted, so the boilerplate stays out of the tree and the worktree stays calm
 ui/AGENTS.md
+web/AGENTS.md
