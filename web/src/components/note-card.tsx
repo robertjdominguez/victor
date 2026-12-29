@@ -1,15 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { FileText } from "lucide-react";
+import * as React from "react";
+import { Calendar, ArrowRight } from "lucide-react";
 import type { Note } from "@/lib/notes-api";
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -24,24 +18,42 @@ function formatTimestamp(iso: string): string {
 }
 
 export function NoteCard({ note }: { note: Note }) {
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    window.location.assign(`/notes/${note.id}`);
+  };
+
   return (
-    <Link href={`/notes/${note.id}`} className="group">
-      <Card className="gap-2 py-0">
-        <CardHeader>
-          <CardTitle className="truncate text-base">{note.title}</CardTitle>
-          <CardDescription className="text-xs">
-            updated {formatTimestamp(note.updatedAt)}
-          </CardDescription>
-        </CardHeader>
-        {note.body && (
-          <p className="px-(--card-spacing) pb-1 text-sm leading-relaxed text-muted-foreground line-clamp-2">
-            {note.body.replace(/\s+/g, " ").slice(0, 200)}
-          </p>
-        )}
-        <CardAction className="absolute end-4 top-4 hidden text-muted-foreground group-hover:flex">
-          <FileText strokeWidth={1.5} className="h-4 w-4" />
-        </CardAction>
-      </Card>
-    </Link>
+    <article
+      aria-label={note.title}
+      className="flex flex-col gap-4 rounded-xl border border-border/50 bg-card p-6"
+    >
+      <div>
+        <h3 className="truncate text-base font-medium">{note.title}</h3>
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Calendar strokeWidth={1.5} className="h-3.5 w-3.5 shrink-0" />
+          <span className="tabular-nums">
+            {formatTimestamp(note.updatedAt)}
+          </span>
+        </p>
+      </div>
+      {note.body && (
+        <p className="text-sm leading-relaxed text-muted-foreground line-clamp-2">
+          {note.body.replace(/\s+/g, " ").slice(0, 240)}
+        </p>
+      )}
+      <div className="mt-auto flex items-center justify-end">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={open}
+          aria-label={`Open note: ${note.title}`}
+          className="group/cursor cursor-pointer"
+        >
+          <span>Open</span>
+          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover/cursor:translate-x-0.5" />
+        </Button>
+      </div>
+    </article>
   );
 }
