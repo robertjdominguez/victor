@@ -4,12 +4,12 @@ import * as React from "react";
 import { Calendar, ArrowRight } from "lucide-react";
 import type { Note } from "@/lib/notes-api";
 import { Button } from "@/components/ui/button";
+import { markdownToPreview } from "@/lib/markdown-preview";
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
+  return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -39,7 +39,7 @@ export function NoteCard({ note }: { note: Note }) {
       </div>
       {note.body && (
         <p className="text-sm leading-relaxed text-muted-foreground line-clamp-2">
-          {note.body.replace(/\s+/g, " ").slice(0, 240)}
+          {markdownToPreview(note.body, 240)}
         </p>
       )}
       <div className="mt-auto flex items-center justify-end">
