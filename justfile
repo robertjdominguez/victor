@@ -4,9 +4,23 @@ set dotenv-load
 dev:
     PORT="${DEV_PORT:-3000}" bun --watch server/index.ts
 
+# Run the web ui, on its own port, restarting on changes
+web-dev:
+    cd web && bun dev
+
+# Run both the server and the ui together
+dev-all:
+    (PORT="${DEV_PORT:-3000}" bun --watch server/index.ts) &
+    (cd web && bun dev) &
+    wait %1
+
 # Run the tests
 test:
     bun test
+
+# Run the web ui's build
+test-web:
+    cd web && bun build
 
 # Run the tests, including Postgres (needs Docker)
 db-test:
