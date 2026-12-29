@@ -90,6 +90,25 @@ DELETE {{baseUrl}}/notes/{{id}}
 # {"error":{"code":"NOT_FOUND","message":"Note <id> not found","issues":[]}}
 DELETE {{baseUrl}}/notes/{{id}}
 
+### 10 · search — a different operation, so its own route, not a q on the list
+### 10a · find by a title fragment — 200; the envelope { notes, query, count }
+GET {{baseUrl}}/notes/search?q=wire
+
+### 10b · find by a body fragment (case-insensitive) — 200
+GET {{baseUrl}}/notes/search?q=NEIGHBOR
+
+### 10c · a fragment nothing matches — 200 with zero results (not an error)
+# {"notes":[],"query":"zzz-no-such-note","count":0}
+GET {{baseUrl}}/notes/search?q=zzz-no-such-note
+
+### 10d · an empty query — 400, because search is an operation and blank is not one
+# {"error":{"code":"VALIDATION_FAILED","message":"a search needs a non-empty query","issues":[]}}
+GET {{baseUrl}}/notes/search
+
+### 10e · right path, wrong method — 405
+# {"error":{"code":"METHOD_NOT_ALLOWED","message":"no such route: POST /notes/search","issues":[]}}
+POST {{baseUrl}}/notes/search
+
 ### 9 · 500 INTERNAL — the contract's last line: minimal on the wire,
 ### full in the operator's log. To make it happen in the dev box:
 ###   chmod 000 notes/<id>.json
