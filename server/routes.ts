@@ -161,6 +161,49 @@ export function createNotesRoutes({
       }
 
       const id = match[1];
+
+      // /notes/search is a reserved operation, not a note id: NoteSchema.id
+      // is a uuid and can never read as "search", so the collision is
+      // impossible and the one-route shape (an id, or none, or search)
+      // stands. Search is a different operation from the collection's
+      // GET, so it is its own route rather than a q-parameter on it.
+      if (id === "search") {
+        if (req.method === "GET") {
+          const query = url.searchParams.get("q") ?? "";
+          try {
+            const notes = await service.search(query);
+            return json({ notes, query, count: notes.length }, 200, corsH(req));
+          } catch (err) {
+            if (err instanceof NotesError)
+              return domainFailure(corsH(req), err);
+            log(err);
+            return json(
+              {
+                error: {
+                  code: "INTERNAL",
+                  message: "unexpected failure searching notes",
+                  issues: [],
+                },
+              },
+              500,
+              corsH(req),
+            );
+          }
+        } else {
+          return json(
+            {
+              error: {
+                code: "METHOD_NOT_ALLOWED",
+                message: `no such route: ${req.method} /notes/search`,
+                issues: [],
+              },
+            },
+            405,
+            corsH(req),
+          );
+        }
+      }
+
       try {
         if (id === undefined) {
           if (req.method === "GET")

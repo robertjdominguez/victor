@@ -89,8 +89,9 @@ export function notesStorageContractSuite(make: () => NoteStorage) {
  *  - is honest about the empty case (a blank query finds nothing).
  */
 export function notesSearchContractSuite(make: () => NoteStorage) {
-  const aNote = (idSuffix: string, day: string, title: string, body: string) =>
-    (async (storage: NoteStorage) => {
+  const aNote =
+    (idSuffix: string, day: string, title: string, body: string) =>
+    async (storage: NoteStorage) => {
       // The skeleton aValidNote would generate (…4ccc-8ddd-…) is a valid
       // v4 UUID; only the final 12-hex group is ours to vary. Keep the
       // label's own hex digits (so distinct labels stay distinct ids) and
@@ -104,23 +105,42 @@ export function notesSearchContractSuite(make: () => NoteStorage) {
       });
       await storage.save({ ...n, title, body });
       return n;
-    });
+    };
 
   test("finds a note by a fragment of its title", async () => {
     const storage = make();
-    const donut = await aNote("d00000000001", "2026-12-20", "Mmm, donuts", "The shop by the corner.")(storage);
-    expect((await storage.search("donut")).map((n) => n.id)).toContain(donut.id);
+    const donut = await aNote(
+      "d00000000001",
+      "2026-12-20",
+      "Mmm, donuts",
+      "The shop by the corner.",
+    )(storage);
+    expect((await storage.search("donut")).map((n) => n.id)).toContain(
+      donut.id,
+    );
   });
 
   test("finds a note by a fragment of its body", async () => {
     const storage = make();
-    await aNote("b00000000001", "2026-12-21", "Quiet kind", "It is the quiet kind of thing.")(storage);
-    expect((await storage.search("quiet kind of thing")).length).toBeGreaterThan(0);
+    await aNote(
+      "b00000000001",
+      "2026-12-21",
+      "Quiet kind",
+      "It is the quiet kind of thing.",
+    )(storage);
+    expect(
+      (await storage.search("quiet kind of thing")).length,
+    ).toBeGreaterThan(0);
   });
 
   test("is case-insensitive", async () => {
     const storage = make();
-    await aNote("c00000000001", "2026-12-22", "Good NEIGHBOR", "a warm one.")(storage);
+    await aNote(
+      "c00000000001",
+      "2026-12-22",
+      "Good NEIGHBOR",
+      "a warm one.",
+    )(storage);
     expect((await storage.search("NEIGHBOR")).length).toBeGreaterThan(0);
     expect((await storage.search("neighbor")).length).toBeGreaterThan(0);
   });
@@ -138,11 +158,7 @@ export function notesSearchContractSuite(make: () => NoteStorage) {
     const early = aNote("e10000000001", "2026-12-20", "match one", "shared");
     const mid = aNote("f20000000002", "2026-12-20", "match two", "shared");
     const late = aNote("a30000000003", "2026-12-21", "match three", "shared");
-    await Promise.all([
-      early(storage),
-      mid(storage),
-      late(storage),
-    ]);
+    await Promise.all([early(storage), mid(storage), late(storage)]);
     const hits = await storage.search("shared");
     expect(hits.map((n) => n.id)).toEqual(sortedIds(hits));
     expect(hits.length).toBe(3);

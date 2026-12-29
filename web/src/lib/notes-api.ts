@@ -127,9 +127,24 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
+/** The search envelope, mirroring the GET /notes/search response. */
+export interface SearchResult {
+  notes: Note[];
+  query: string;
+  count: number;
+}
+
 export const notesApi = {
   list: () => request<Note[]>("/notes"),
   get: (id: string) => request<Note>(`/notes/${encodeURIComponent(id)}`),
+  /**
+   * Search notes by title/body fragment, server-side. Returns the notes
+   * the server matched, oldest-first (the list view's own order), so the
+   * results drop into the same note-row list without a second sort or a
+   * different row shape.
+   */
+  search: (query: string) =>
+    request<SearchResult>(`/notes/search?q=${encodeURIComponent(query)}`),
   create: (input: CreateInput) =>
     request<Note>("/notes", {
       method: "POST",

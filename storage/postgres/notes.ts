@@ -80,8 +80,7 @@ export function createNotesPostgresStorage(dsn: string): PostgresNoteStorage {
   // "50% off" would otherwise match "50x off". We escape the query's
   // pattern characters and declare the escape (default \), so the
   // fragment is matched as text, not as logic.
-  const likePattern = (q: string) =>
-    q.replace(/[\\%_]/g, (c) => "\\" + c);
+  const likePattern = (q: string) => q.replace(/[\\%_]/g, (c) => "\\" + c);
 
   return {
     async save(note) {

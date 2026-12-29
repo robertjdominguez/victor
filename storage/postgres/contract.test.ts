@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import postgres from "postgres";
-import { aValidNote, notesSearchContractSuite, notesStorageContractSuite } from "../contract.ts";
+import {
+  aValidNote,
+  notesSearchContractSuite,
+  notesStorageContractSuite,
+} from "../contract.ts";
 import { PostgresNoteStorage, createNotesPostgresStorage } from "./notes.ts";
 
 /**
