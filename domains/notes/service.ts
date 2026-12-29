@@ -94,6 +94,14 @@ export interface NotesService {
   create(input: CreateInput): Promise<Note>;
   get(id: string): Promise<Note>;
   list(): Promise<Note[]>;
+  /**
+   * Search is a domain operation like list: the service asks the
+   * port, the port answers in notes. The only rule the service
+   * owns here is the input's shape — an empty query is not a
+   * search, it is the absence of one, and it is spoken as a
+   * validation failure rather than a silent empty result.
+   */
+  search(query: string): Promise<Note[]>;
   update(id: string, changes: UpdateInput): Promise<Note>;
   delete(id: string): Promise<void>;
 }
@@ -128,6 +136,16 @@ export function createNotesService(options: NotesServiceOptions): NotesService {
     get: (id) => load(id),
 
     list: () => storage.list(),
+
+    search: (query) => {
+      if (typeof query !== "string" || query.trim() === "") {
+        throw new NotesError(
+          "VALIDATION_FAILED",
+          "a search needs a non-empty query",
+        );
+      }
+      return storage.search(query);
+    },
 
     async update(id, changes) {
       const current = await load(id);

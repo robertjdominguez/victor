@@ -76,3 +76,108 @@ export function notesStorageContractSuite(make: () => NoteStorage) {
     await expect(make().save({ ...aValidNote(), title: "" })).rejects.toThrow();
   });
 }
+
+/**
+ * The search contract. A search is a domain operation like list, so it
+ * lives beside it in this suite file and is the same kind of promise:
+ * any adapter that earns `list` must also earn `search`. The contract
+ * is the semantics, not an implementation detail:
+ *
+ *  - matches a fragment of the title or the body;
+ *  - is case-insensitive (a fragment finds the note whatever its case);
+ *  - finds nothing when the fragment is absent from title and body;
+ *  - is honest about the empty case (a blank query finds nothing).
+ */
+export function notesSearchContractSuite(make: () => NoteStorage) {
+  const aNote =
+    (idSuffix: string, day: string, title: string, body: string) =>
+    async (storage: NoteStorage) => {
+      // The skeleton aValidNote would generate (…4ccc-8ddd-…) is a valid
+      // v4 UUID; only the final 12-hex group is ours to vary. Keep the
+      // label's own hex digits (so distinct labels stay distinct ids) and
+      // pad on the right to exactly 12 — a short label still lands in a
+      // valid id rather than tripping the schema.
+      const hex = (idSuffix.match(/[0-9a-f]/gi) ?? [""]).join("");
+      const tail = (hex + "0".repeat(12)).slice(0, 12);
+      const n = aValidNote({
+        id: `aaaaaaaa-bbbb-4ccc-8ddd-${tail}`,
+        at: new Date(`${day}T00:00:00.000Z`).toISOString(),
+      });
+      await storage.save({ ...n, title, body });
+      return n;
+    };
+
+  test("finds a note by a fragment of its title", async () => {
+    const storage = make();
+    const donut = await aNote(
+      "d00000000001",
+      "2026-12-20",
+      "Mmm, donuts",
+      "The shop by the corner.",
+    )(storage);
+    expect((await storage.search("donut")).map((n) => n.id)).toContain(
+      donut.id,
+    );
+  });
+
+  test("finds a note by a fragment of its body", async () => {
+    const storage = make();
+    await aNote(
+      "b00000000001",
+      "2026-12-21",
+      "Quiet kind",
+      "It is the quiet kind of thing.",
+    )(storage);
+    expect(
+      (await storage.search("quiet kind of thing")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test("is case-insensitive", async () => {
+    const storage = make();
+    await aNote(
+      "c00000000001",
+      "2026-12-22",
+      "Good NEIGHBOR",
+      "a warm one.",
+    )(storage);
+    expect((await storage.search("NEIGHBOR")).length).toBeGreaterThan(0);
+    expect((await storage.search("neighbor")).length).toBeGreaterThan(0);
+  });
+
+  test("finds nothing when the fragment is absent from title and body", async () => {
+    const storage = make();
+    await aNote("a00000000001", "2026-12-23", "One note", "a body.")(storage);
+    expect(await storage.search("a phrase no note holds at all")).toEqual([]);
+  });
+
+  test("orders results by createdAt then id, like list", async () => {
+    const storage = make();
+    // Three notes all matching the fragment; the older two have the
+    // same createdAt, so the tie-break (id) is what the contract tests.
+    const early = aNote("e10000000001", "2026-12-20", "match one", "shared");
+    const mid = aNote("f20000000002", "2026-12-20", "match two", "shared");
+    const late = aNote("a30000000003", "2026-12-21", "match three", "shared");
+    await Promise.all([early(storage), mid(storage), late(storage)]);
+    const hits = await storage.search("shared");
+    expect(hits.map((n) => n.id)).toEqual(sortedIds(hits));
+    expect(hits.length).toBe(3);
+  });
+
+  test("a blank query finds nothing (it is not a search)", async () => {
+    const storage = make();
+    await aNote("blank000001", "2026-12-24", "A note", "a body.")(storage);
+    expect(await storage.search("")).toEqual([]);
+    expect(await storage.search("   ")).toEqual([]);
+  });
+}
+
+function sortedIds(notes: Note[]) {
+  const cmp = (a: Note, b: Note) =>
+    a.createdAt !== b.createdAt
+      ? a.createdAt < b.createdAt
+        ? -1
+        : 1
+      : a.id.localeCompare(b.id);
+  return [...notes].sort(cmp).map((n) => n.id);
+}

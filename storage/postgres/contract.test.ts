@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import postgres from "postgres";
-import { aValidNote, notesStorageContractSuite } from "../contract.ts";
+import {
+  aValidNote,
+  notesSearchContractSuite,
+  notesStorageContractSuite,
+} from "../contract.ts";
 import { PostgresNoteStorage, createNotesPostgresStorage } from "./notes.ts";
 
 /**
@@ -36,6 +40,13 @@ if (dsn) {
       await admin`TRUNCATE notes`;
     });
     notesStorageContractSuite(make);
+  });
+
+  describe("postgres storage, search", () => {
+    beforeEach(async () => {
+      await admin`TRUNCATE notes`;
+    });
+    notesSearchContractSuite(make);
   });
 
   describe("postgres storage, Postgres-specific", () => {
