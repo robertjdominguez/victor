@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 
 export default async function Home() {
@@ -15,6 +17,9 @@ export default async function Home() {
       <p className="max-w-md text-center text-sm opacity-70">
         {status}. The UI commits land on top of this scaffold.
       </p>
+      <Button variant="outline" size="sm">
+        Shadcn is wired — commit 2 lands here
+      </Button>
     </main>
   );
 }
