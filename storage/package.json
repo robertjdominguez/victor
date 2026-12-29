@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@victor/notes": "*",
+    "@victor/agent": "*",
     "postgres": "^4.4.0"
   }
 }

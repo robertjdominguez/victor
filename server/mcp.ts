@@ -1,5 +1,4 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
@@ -10,27 +9,28 @@ import {
   type ComposeOptions,
 } from "./index.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
+import { registerAgentTools } from "./mcp/agent.ts";
 
 /**
  * The MCP face: the domains' contracts spoken over one more protocol,
  * for agent clients that speak tool calls.
  *
  * The same discipline as routes.ts: the adapter maps and the domain
- * decides — a domain's failure (whatever domain) carries its own wire
- * shape and travels through unchanged; the unexpected is given a sink.
- * The core here knows no domain names: each domain contributes one
- * registrar (a module in ./mcp/), and a face is a registry of those
+ * decides — the core here knows no domain names; each domain contributes
+ * one registrar (a module in ./mcp/), and a face is a registry of those
  * registrations. Adding a domain to this face is one module and one
  * line of composition — exactly as it is on the HTTP face.
+ *
+ * The agent domain joins the same way as any other: its registrar is
+ * one module (./mcp/agent.ts) and one call in createMcpServer(). The
+ * ModelClient is composed in server/index.ts (the composition root),
+ * as the notes storage is.
  */
 
 export interface McpTool {
-  /** namespaced by the domain it serves: notes_*, todos_*, ... The face hosts many domains; their names must not collide. */
   name: string;
   description: string;
-  /** the wire schema of the tool's arguments: generated from the domain's contract, then phrased by the adapter */
   inputSchema: Record<string, unknown>;
-  /** maps the arguments onto exactly one domain operation; expected to fail with a domain error */
   handle: (args: Record<string, unknown>) => Promise<unknown> | unknown;
 }
 
@@ -39,7 +39,6 @@ export type McpToolset = ReturnType<typeof createToolset>;
 export function createToolset() {
   const tools = new Map<string, McpTool>();
   return {
-    /** a duplicate name is a composition error — two domains must not speak in one tool's voice */
     register(tool: McpTool) {
       if (tools.has(tool.name)) {
         throw new Error(`tool name collision: ${tool.name}`);
@@ -55,10 +54,6 @@ export function createToolset() {
   };
 }
 
-/**
- * Success: the value as JSON text. A void operation resolves to "{}" —
- * the adapter's presentation choice, made in one place.
- */
 function ok(value: unknown) {
   return {
     content: [
@@ -71,11 +66,6 @@ function failure(payload: unknown) {
   return { ...ok(payload), isError: true as const };
 }
 
-/**
- * The repo's error contract, whatever the domain: an Error shape that
- * knows its own wire form (code, message, issues; toJSON). A protocol
- * rule, not a domain rule — the MCP core does not import any domain.
- */
 function domainWireShapeOf(err: unknown): unknown | undefined {
   if (
     err instanceof Error &&
@@ -87,15 +77,9 @@ function domainWireShapeOf(err: unknown): unknown | undefined {
 }
 
 export interface McpServerOptions {
-  /** where the unexpected gets spoken (stderr by default: stdout belongs to the protocol) */
   log?: (error: unknown) => void;
 }
 
-/**
- * Bind the protocol to a toolset: List and Call, and the failure rules
- * the HTTP face also speaks — the domain's contract passes through, the
- * unexpected goes to the sink and answers INTERNAL.
- */
 export function bindToolset(
   toolset: McpToolset,
   options: McpServerOptions = {},
@@ -148,22 +132,48 @@ export function bindToolset(
   return server;
 }
 
+export interface McpComposeOptions extends ComposeOptions {
+  /**
+   * the model client for the agent domain. When absent (no model
+   * composed), the agent registrar is skipped and only the notes tools
+   * are exposed — the face is still a valid MCP server.
+   */
+  agentModel?: import("@victor/agent").ModelClient;
+}
+
 /**
- * The face, composed: the notes domain on its shared storage choice
- * (server/index.ts decides where the domain speaks), one tool per
- * operation. A second domain joins as one registrar and one line here.
+ * The face, composed: the notes domain and (when a model client is
+ * composed) the agent domain. The notes service is shared: the
+ * agent's tools call the same instance as the direct notes tools, so
+ * a single run of the harness and a single direct MCP call land on the
+ * same notes storage.
  */
-export function createMcpServer(
-  options: ComposeOptions & McpServerOptions = {},
-): Server {
-  const service = composeNotesService(options);
+export function createMcpServer(options: McpComposeOptions = {}): Server {
+  const notesService = composeNotesService(options);
   const toolset = createToolset();
-  registerNotesTools(toolset, service);
+
+  registerNotesTools(toolset, notesService);
+
+  if (options.agentModel) {
+    registerAgentTools(toolset, notesService, options.agentModel);
+  }
+
   return bindToolset(toolset, { log: options.log });
 }
 
-/** `bun server/mcp.ts` — the server for an agent's client (stdio). */
 if (import.meta.main) {
-  const server = createMcpServer(composeOptionsFromEnv());
+  const { createOllamaModelClient } = await import("@victor/storage");
+  const options = composeOptionsFromEnv();
+  const server = createMcpServer({
+    ...options,
+    agentModel: process.env.AGENT_MODEL
+      ? createOllamaModelClient({
+          model: process.env.AGENT_MODEL,
+          baseUrl: process.env.OLLAMA_BASE_URL,
+        })
+      : undefined,
+  });
+  const { StdioServerTransport } =
+    await import("@modelcontextprotocol/sdk/server/stdio.js");
   await server.connect(new StdioServerTransport());
 }

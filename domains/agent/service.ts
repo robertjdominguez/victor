@@ -1,0 +1,245 @@
+import {
+  AgentRunSchema,
+  type AgentRun,
+  type AgentTool,
+  RunSchema,
+  type RunInput,
+} from "./schema.ts";
+import {
+  AgentStorage,
+  type ModelClient,
+  type ModelCompletion,
+} from "./storage.ts";
+
+/**
+ * The service: the domain's public API. It sits in the inner layer —
+ * it knows the entity, the tool table, and the two ports, nothing more;
+ * the composition root (the server) constructs it, choosing which model
+ * client and which storage to hang on it.
+ *
+ * It owns the rules that only the domain can own:
+ *
+ *  - a tool's result (or failure's wire shape) becomes the transcript
+ *    and feeds the next turn — the harness decides nothing about what
+ *    the model means by the result; it only hands it back;
+ *  - the run's status: completed (the model answered), failed (a
+ *    technical failure the domain maps), max-steps (the harness's
+ *    bound, not the model's);
+ *  - the boundary: every value crossing out has already been checked
+ *    by the contract (schema) (and is checked again on the way back in
+ *    from a model client that may lie to us).
+ *
+ * The model client is a seam like the clock in @victor/notes: injected
+ * for tests, an adapter in production.
+ */
+
+export type AgentErrorCode =
+  "UNKNOWN_TOOL" | "MODEL_FAILURE" | "VALIDATION_FAILED";
+
+export class AgentError extends Error {
+  readonly code: AgentErrorCode;
+  readonly issues: ReadonlyArray<{
+    path: string[];
+    code: string;
+    message: string;
+  }>;
+
+  constructor(
+    code: AgentErrorCode,
+    message: string,
+    issues: AgentError["issues"] = [],
+  ) {
+    super(message);
+    this.name = "AgentError";
+    this.code = code;
+    this.issues = issues;
+  }
+
+  static unknownTool(name: string): AgentError {
+    return new AgentError("UNKNOWN_TOOL", `no such tool: ${name}`);
+  }
+
+  /** A model-client failure; message is the adapter's. The harness
+   *  re-runs the step only when the client said so; here it surfaces. */
+  static modelFailure(cause: unknown): AgentError {
+    if (cause instanceof Error) {
+      return new AgentError("MODEL_FAILURE", cause.message);
+    }
+    return new AgentError("MODEL_FAILURE", "model client failed");
+  }
+
+  /** The documented wire shape: { error: { code, message, issues } } */
+  toJSON() {
+    return {
+      error: { code: this.code, message: this.message, issues: this.issues },
+    };
+  }
+}
+
+/** The tool table: the harness's view of what the model may call. */
+export interface ToolHandler {
+  handle(args: Record<string, unknown>): unknown | Promise<unknown>;
+}
+
+export interface AgentServiceOptions {
+  /** the tools the model may call, each wired at the composition root */
+  tools: readonly (AgentTool & { handler?: ToolHandler })[];
+  /** the model seam */
+  model: ModelClient;
+  /** the storage seam */
+  storage: AgentStorage;
+  /** the harness's bound; default: 8 */
+  maxSteps?: number;
+  /** the clock; default: the wall clock */
+  clock?: () => Date;
+}
+
+export interface AgentService {
+  /**
+   * Run the harness for a goal. Returns the finished run.
+   * Throws AgentError for terminal technical failures (the model's
+   * client gave up) — the run may still be stored with status failed.
+   */
+  run(input: RunInput): Promise<AgentRun>;
+  /** fetch a prior run by id, as persisted by the storage port */
+  get(runId: string): Promise<unknown | null>;
+}
+
+export function createAgentService(options: AgentServiceOptions): AgentService {
+  const toolMap = new Map(options.tools.map((t) => [t.name, t]));
+  const model = options.model;
+  const storage = options.storage;
+  const max = options.maxSteps ?? 8;
+  const clock = options.clock ?? (() => new Date());
+
+  const toolOf = (name: string) => {
+    const t = toolMap.get(name);
+    if (!t) throw AgentError.unknownTool(name);
+    return t;
+  };
+
+  const runTool = async (name: string, args: Record<string, unknown>) => {
+    const t = toolOf(name);
+    const handler = t.handler;
+    if (!handler) {
+      return { result: { echoed: name, args }, isError: false };
+    }
+    try {
+      const res = await handler.handle(args);
+      return { result: res, isError: false };
+    } catch (cause) {
+      const wire =
+        cause && typeof (cause as { toJSON?: unknown }).toJSON === "function"
+          ? (cause as { toJSON: () => unknown }).toJSON()
+          : { error: { code: "INTERNAL", message: String(cause), issues: [] } };
+      return { result: wire, isError: true };
+    }
+  };
+
+  return {
+    async run(input) {
+      RunSchema.parse(input);
+      const startedAt = clock();
+      const runId = crypto.randomUUID();
+      const goal = input.goal;
+      const steps = [] as unknown[];
+      const ctx: unknown[] = [{ goal }];
+
+      // The harness loop: ask, do, hand back.
+      for (let i = 0; i < max; i++) {
+        let completion: ModelCompletion;
+        try {
+          completion = await model.complete({
+            model: input.model,
+            tools: [...toolMap.values()].map(
+              ({ name, description, inputSchema }) => ({
+                name,
+                description,
+                inputSchema,
+              }),
+            ),
+            context: ctx,
+          });
+        } catch (cause) {
+          const err = AgentError.modelFailure(cause);
+          const run = {
+            goal,
+            status: "failed" as const,
+            steps,
+            answer: err.message,
+            startedAt: startedAt.toISOString(),
+            finishedAt: clock().toISOString(),
+          };
+          await storage.append(runId, run);
+          throw err;
+        }
+
+        if (completion.kind === "answer") {
+          const step = { kind: "answer", summary: completion.text };
+          steps.push(step);
+          ctx.push(step);
+          const run = {
+            goal,
+            status: "completed" as const,
+            steps,
+            answer: completion.text,
+            startedAt: startedAt.toISOString(),
+            finishedAt: clock().toISOString(),
+          };
+          await storage.append(runId, run);
+          return AgentRunSchema.parse(run);
+        }
+
+        // tool
+        const { name, args } = completion.tool;
+        let result: unknown;
+        let isError = false;
+        try {
+          const out = await runTool(name, args);
+          result = out.result;
+          isError = out.isError;
+        } catch (cause) {
+          result =
+            cause &&
+            typeof (cause as { toJSON?: unknown }).toJSON === "function"
+              ? (cause as { toJSON: () => unknown }).toJSON()
+              : {
+                  error: {
+                    code: "INTERNAL",
+                    message: String(cause),
+                    issues: [],
+                  },
+                };
+          isError = true;
+        }
+        const toolDef = toolOf(name);
+        const step = {
+          kind: "tool",
+          tool: {
+            name: toolDef.name,
+            description: toolDef.description,
+            inputSchema: toolDef.inputSchema,
+          },
+          args,
+          result,
+          isError,
+        };
+        steps.push(step);
+        ctx.push(step);
+      }
+
+      // max-steps reached: the model never finished; the harness says so.
+      const run = {
+        goal,
+        status: "max-steps" as const,
+        steps,
+        startedAt: startedAt.toISOString(),
+        finishedAt: clock().toISOString(),
+      };
+      await storage.append(runId, run);
+      return AgentRunSchema.parse(run);
+    },
+
+    get: (runId) => storage.get(runId),
+  };
+}
