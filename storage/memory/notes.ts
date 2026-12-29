@@ -22,6 +22,17 @@ export function createNotesMemoryStorage(): NoteStorage {
     async list() {
       return [...notes.values()].sort(compareNotes);
     },
+    async search(query) {
+      const q = query.trim().toLowerCase();
+      if (q === "") return [];
+      return [...notes.values()]
+        .filter(
+          (n) =>
+            n.title.toLowerCase().includes(q) ||
+            n.body.toLowerCase().includes(q),
+        )
+        .sort(compareNotes);
+    },
     async delete(id) {
       return notes.delete(id);
     },

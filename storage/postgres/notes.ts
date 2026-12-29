@@ -75,6 +75,14 @@ export function createNotesPostgresStorage(dsn: string): PostgresNoteStorage {
       updatedAt: new Date(row.updated_at as string).toISOString(),
     });
 
+  // A LIKE clause is a pattern, not a string: %, _, and the escape
+  // character itself are its verbs. A search for the literal text
+  // "50% off" would otherwise match "50x off". We escape the query's
+  // pattern characters and declare the escape (default \), so the
+  // fragment is matched as text, not as logic.
+  const likePattern = (q: string) =>
+    q.replace(/[\\%_]/g, (c) => "\\" + c);
+
   return {
     async save(note) {
       const valid = NoteSchema.parse(note);
@@ -106,6 +114,19 @@ export function createNotesPostgresStorage(dsn: string): PostgresNoteStorage {
       await makeHome();
       const rows = await sql`
         SELECT * FROM notes ORDER BY created_at ASC, id ASC
+      `;
+      return rows.map(fromRow);
+    },
+    async search(query) {
+      const q = query.trim();
+      if (q === "") return [];
+      await makeHome();
+      const pattern = `%${likePattern(q)}%`;
+      const rows = await sql`
+        SELECT * FROM notes
+        WHERE title ILIKE ${pattern} ESCAPE '\\'
+           OR body  ILIKE ${pattern} ESCAPE '\\'
+        ORDER BY created_at ASC, id ASC
       `;
       return rows.map(fromRow);
     },

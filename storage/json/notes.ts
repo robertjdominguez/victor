@@ -45,6 +45,18 @@ export function createNotesJsonStorage(dir: string): NoteStorage {
       );
       return notes.sort(compareNotes);
     },
+    async search(query) {
+      const q = query.trim().toLowerCase();
+      if (q === "") return [];
+      const all = await this.list();
+      return all
+        .filter(
+          (n) =>
+            n.title.toLowerCase().includes(q) ||
+            n.body.toLowerCase().includes(q),
+        )
+        .sort(compareNotes);
+    },
     async delete(id) {
       try {
         await rm(pathFor(id));
