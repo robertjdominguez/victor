@@ -4,11 +4,13 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { motion, AnimatePresence } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { NoteForm } from '@/components/note-form'
 import { useNotesStore } from '@/hooks/notes-store'
 import { describeError } from '@/lib/describe-error'
 import { Markdown } from '@/components/markdown'
+
 
 export function NoteDetail({ id }: { id: string }) {
   const store = useNotesStore()
@@ -77,7 +79,7 @@ export function NoteDetail({ id }: { id: string }) {
   }
 
   async function remove() {
-    if (!confirm(`Delete “${n.title}”? This is permanent.`)) return
+    if (!confirm(`Delete "${n.title}"? This is permanent.`)) return
     const ok = await store.remove(id)
     if (ok) router.push('/')
   }
@@ -124,6 +126,8 @@ export function NoteDetail({ id }: { id: string }) {
                 Discard
               </Button>
               <Button
+                variant='ghost'
+                size='sm'
                 disabled={saving || !dirty}
                 onClick={() => {
                   void save().then(() => setMode('view'))
@@ -145,47 +149,65 @@ export function NoteDetail({ id }: { id: string }) {
         </div>
       </header>
 
-      {mode === 'view' ? (
-        <article className='flex flex-col gap-4 py-2'>
-          <div>
-            <h1 className='text-3xl font-semibold tracking-tight'>
-              {viewTitle}
-            </h1>
-            <p className='mt-1 text-sm text-muted-foreground'>
-              created{' '}
-              {new Date(n.createdAt).toLocaleString('en-US', {
-                timeZone: 'UTC',
+      <AnimatePresence mode='wait' initial={false}>
+        {mode === 'view' ? (
+          <motion.article
+            key='view'
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.14, ease: [0.4, 0, 0.2, 1] }}
+            className='flex flex-col gap-4 py-2'
+          >
+            <div>
+              <h1 className='text-3xl font-semibold tracking-tight'>
+                {viewTitle}
+              </h1>
+              <p className='mt-1 text-sm text-muted-foreground'>
+                created{' '}
+                {new Date(n.createdAt).toLocaleString('en-US', {
+                  timeZone: 'UTC',
+                })}
+              </p>
+            </div>
+            <Markdown body={viewBody} />
+          </motion.article>
+        ) : (
+          <motion.div
+            key='edit'
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.14, ease: [0.4, 0, 0.2, 1] }}
+            className='flex flex-1 min-h-0 flex-col'
+          >
+            <NoteForm
+              title={title}
+              body={body}
+              dirty={dirty}
+              saving={saving}
+              subtitle={
+                <>
+                  created{' '}
+                  {new Date(n.createdAt).toLocaleString('en-US', {
+                    timeZone: 'UTC',
+                  })}
+                  {dirty && ' — unsaved changes'}
+                </>
+              }
+              editorKey={n.id}
+              focusEditor={focusEditor}
+              onTitleChange={setTitle}
+              onBodyChange={setBody}
+              onDirty={() => setDirty(true)}
+              onSave={() => void save().then(() => {
+                setFocusEditor(false)
+                setMode('view')
               })}
-            </p>
-          </div>
-          <Markdown body={viewBody} />
-        </article>
-      ) : (
-        <NoteForm
-          title={title}
-          body={body}
-          dirty={dirty}
-          saving={saving}
-          subtitle={
-            <>
-              created{' '}
-              {new Date(n.createdAt).toLocaleString('en-US', {
-                timeZone: 'UTC',
-              })}
-              {dirty && ' — unsaved changes'}
-            </>
-          }
-          editorKey={n.id}
-          focusEditor={focusEditor}
-          onTitleChange={setTitle}
-          onBodyChange={setBody}
-          onDirty={() => setDirty(true)}
-          onSave={() => void save().then(() => {
-            setFocusEditor(false)
-            setMode('view')
-          })}
-        />
-      )}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   )
 }
