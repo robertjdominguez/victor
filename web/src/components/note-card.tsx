@@ -4,7 +4,7 @@ import * as React from "react";
 import { Calendar, ArrowRight } from "lucide-react";
 import type { Note } from "@/lib/notes-api";
 import { Button } from "@/components/ui/button";
-import { markdownToPreview } from "@/lib/markdown-preview";
+import { Markdown } from "@/components/markdown";
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -26,7 +26,7 @@ export function NoteCard({ note }: { note: Note }) {
   return (
     <article
       aria-label={note.title}
-      className="flex flex-col gap-4 rounded-xl border border-border/50 bg-card p-6"
+      className="flex flex-col gap-4 rounded-xl border border-border/50 bg-card p-5"
     >
       <div>
         <h3 className="truncate text-base font-medium">{note.title}</h3>
@@ -38,9 +38,9 @@ export function NoteCard({ note }: { note: Note }) {
         </p>
       </div>
       {note.body && (
-        <p className="text-sm leading-relaxed text-muted-foreground line-clamp-2">
-          {markdownToPreview(note.body, 240)}
-        </p>
+        <div className="notes-md-preview text-sm leading-relaxed text-muted-foreground line-clamp-2 overflow-hidden">
+          <Markdown body={note.body} className="notes-md" />
+        </div>
       )}
       <div className="mt-auto flex items-center justify-end">
         <Button
