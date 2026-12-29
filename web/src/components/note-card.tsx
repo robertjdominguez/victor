@@ -25,7 +25,7 @@ export function NoteCard({ note }: { note: Note }) {
   return (
     <article
       aria-label={note.title}
-      className="flex items-center justify-between gap-4 rounded-xl border border-border/50 bg-card p-5"
+      className="flex items-start justify-between gap-4 rounded-xl border border-border/50 bg-card p-5"
     >
       <div className="min-w-0">
         <h3 className="truncate text-base font-medium">{note.title}</h3>
