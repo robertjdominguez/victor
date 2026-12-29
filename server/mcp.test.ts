@@ -45,6 +45,7 @@ test("the tool set is the domain's operation set, namespaced one-for-one", async
     "notes_delete",
     "notes_get",
     "notes_list",
+    "notes_search",
     "notes_update",
   ]);
 });
@@ -144,6 +145,54 @@ test("failures speak the domain's grammar: code, message, issues", async () => {
   })) as CallResult;
   expect(missing.isError).toBe(true);
   expect(body(missing).error).toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("notes_search finds a word in title or body, case-insensitively; empty query is a refusal", async () => {
+  const client = await openPair(face());
+  const ids = [] as string[];
+  for (const title of ["Mmm, donuts", "Standing orders", "Groceries"]) {
+    const n = NoteSchema.parse(
+      body(
+        (await client.callTool({
+          name: "notes_create",
+          arguments: { title, body: "coffee, " + title.toLowerCase() },
+        })) as CallResult,
+      ),
+    );
+    ids.push(n.id);
+  }
+
+  // Finds by body (lower-case), across the corpus.
+  const hit = (await client.callTool({
+    name: "notes_search",
+    arguments: { q: "coffee" },
+  })) as CallResult;
+  expect(hit.isError).toBeUndefined();
+  const matches = body(hit) as { id: string }[];
+  expect(matches).toHaveLength(3);
+
+  // Finds by title, case-insensitively, and only the one that matches.
+  const one = (await client.callTool({
+    name: "notes_search",
+    arguments: { q: "DONUTS" },
+  })) as CallResult;
+  expect((body(one) as { id: string }[]).map((n) => n.id)).toEqual([ids[0]]);
+
+  // Nothing matches, nothing comes back — a state, not an error.
+  const none = (await client.callTool({
+    name: "notes_search",
+    arguments: { q: "zzz-no-such-note" },
+  })) as CallResult;
+  expect(none.isError).toBeUndefined();
+  expect(body(none)).toEqual([]);
+
+  // The empty-query refusal is the domain's VALIDATION_FAILED, as on HTTP.
+  const empty = (await client.callTool({
+    name: "notes_search",
+    arguments: { q: "" },
+  })) as CallResult;
+  expect(empty.isError).toBe(true);
+  expect(body(empty).error).toMatchObject({ code: "VALIDATION_FAILED" });
 });
 
 test("delete removes the note, and its absence is domain grammar too", async () => {
