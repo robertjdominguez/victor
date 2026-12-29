@@ -12,6 +12,7 @@ import {
   UpdateNoteSchema,
 } from "@victor/notes";
 import { z, ZodError } from "zod";
+import type { HttpRoutes } from "./http-routes.ts";
 
 /**
  * The HTTP face for the agent domain. Translates requests to the
@@ -116,12 +117,8 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
  * Translate the agent domain's errors (and the zod validation errors
  * that can come out of RunSchema.parse) onto the wire.
  */
-function agentFailure(
-  cors: Headers,
-  err: unknown,
-): Response | null {
-  if (err instanceof MalformedBodyError)
-    return json(err.toJSON(), 400, cors);
+function agentFailure(cors: Headers, err: unknown): Response | null {
+  if (err instanceof MalformedBodyError) return json(err.toJSON(), 400, cors);
   if (err instanceof AgentError) {
     const status = 400; // all agent errors are client-fixable at HTTP level
     return json(err.toJSON(), status, cors);
@@ -145,7 +142,7 @@ function agentFailure(
   return null; // not a known domain error; caller decides
 }
 
-export interface AgentRoutes {
+export interface AgentRoutes extends HttpRoutes {
   handle(req: Request, url: URL): Promise<Response>;
 }
 
@@ -162,6 +159,8 @@ export function createAgentRoutes({
 }: AgentRoutesOptions): AgentRoutes {
   const originOf = (req: Request) => req.headers.get("origin") ?? undefined;
   const corsH = (req: Request) => corsHeaders(originOf(req), cors);
+  const matches = (url: URL) =>
+    url.pathname === "/agent" || url.pathname.startsWith("/agent/");
 
   const allow = () => {
     const h = new Headers();
@@ -172,6 +171,8 @@ export function createAgentRoutes({
   };
 
   return {
+    domain: "agent",
+    matches,
     async handle(req, url) {
       const path = url.pathname;
       const method = req.method;
@@ -290,8 +291,14 @@ export function createAgentRoutes({
                   const f = agentFailure(new Headers(), err);
                   const wire =
                     f === null
-                      ? { error: { code: "INTERNAL", message: String(err), issues: [] } }
-                      : (await f.json());
+                      ? {
+                          error: {
+                            code: "INTERNAL",
+                            message: String(err),
+                            issues: [],
+                          },
+                        }
+                      : await f.json();
                   send("done", { status: "failed", ...wire });
                 } catch {
                   // stream already closed
@@ -321,9 +328,7 @@ export function createAgentRoutes({
  * derives them. This is a composition-layer helper: it wires a specific
  * service into the harness's tool table and is not a domain concern.
  */
-export function buildNotesTools(
-  service: NotesService,
-): (AgentTool & {
+export function buildNotesTools(service: NotesService): (AgentTool & {
   handler: { handle: (args: Record<string, unknown>) => unknown };
 })[] {
   const describe = (
@@ -360,7 +365,8 @@ export function buildNotesTools(
   return [
     {
       name: "notes_create",
-      description: "Create a note. The title is required; the body defaults to empty.",
+      description:
+        "Create a note. The title is required; the body defaults to empty.",
       inputSchema: describe(CreateNoteSchema, {
         title: "The note's title.",
         body: "The note's body.",

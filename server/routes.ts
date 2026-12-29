@@ -1,4 +1,5 @@
 import { NotesError, type NotesService } from "@victor/notes";
+import type { HttpRoutes } from "./http-routes.ts";
 
 /**
  * The HTTP face: a translation from requests to the service's
@@ -101,7 +102,7 @@ function domainFailure(cors: Headers, err: NotesError): Response {
   return json(err.toJSON(), status, cors);
 }
 
-export interface NotesRoutes {
+export interface NotesRoutes extends HttpRoutes {
   handle(req: Request, url: URL): Promise<Response>;
 }
 
@@ -120,7 +121,11 @@ export function createNotesRoutes({
 }: NotesRoutesOptions): NotesRoutes {
   const originOf = (req: Request) => req.headers.get("origin") ?? undefined;
   const corsH = (req: Request) => corsHeaders(originOf(req), cors);
+  const matches = (url: URL) =>
+    url.pathname === "/notes" || url.pathname.startsWith("/notes/");
   return {
+    domain: "notes",
+    matches,
     async handle(req, url) {
       if (req.method === "OPTIONS") {
         const h = corsH(req);
