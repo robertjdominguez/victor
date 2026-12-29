@@ -23,6 +23,7 @@ const WORDING = {
   title: "The note's title.",
   body: "The note's body.",
   id: "The note's id.",
+  q: "The text to search for. Matches case-insensitively anywhere in the title or the body.",
 } as const;
 
 function described(
@@ -95,6 +96,20 @@ export function registerNotesTools(
       const { id, ...changes } = args;
       return service.update(id as string, changes as UpdateInput);
     },
+  });
+
+  toolset.register({
+    name: "notes_search",
+    description:
+      "Find notes that mention a word or phrase, in their title or body, " +
+      "case-insensitively. Returns the matches in the list view's order; " +
+      "nothing matches, nothing comes back.",
+    inputSchema: {
+      type: "object",
+      properties: { q: { type: "string", description: WORDING.q } },
+      required: ["q"],
+    },
+    handle: (args) => service.search(args.q as string),
   });
 
   toolset.register({
