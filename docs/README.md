@@ -121,6 +121,11 @@ victor/
     postgres/contract.test.ts # the suite, run against Postgres
   server/                     # composition root — binds the choices
     index.ts                  # the HTTP entry point
+    services/
+      index.ts                # the published service composition surface
+      options.ts              # shared compose options (stores, env)
+      notes.ts                # notes service composition
+      agent.ts                # agent service composition
     http/routes.ts            # the /notes HTTP adapter
     http/agent-routes.ts      # the /agent HTTP adapter
     mcp.ts                    # the MCP entry point: the tool registry (stdio)

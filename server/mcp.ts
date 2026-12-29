@@ -7,7 +7,7 @@ import {
   composeNotesService,
   composeOptionsFromEnv,
   type ComposeOptions,
-} from "./index.ts";
+} from "./services/index.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
 import { registerAgentTools } from "./mcp/agent.ts";
 
@@ -23,7 +23,7 @@ import { registerAgentTools } from "./mcp/agent.ts";
  *
  * The agent domain joins the same way as any other: its registrar is
  * one module (./mcp/agent.ts) and one call in createMcpServer(). The
- * ModelClient is composed in server/index.ts (the composition root),
+ * ModelClient is composed in server/services (the composition root),
  * as the notes storage is.
  */
 

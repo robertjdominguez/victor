@@ -16,7 +16,11 @@
  * (just dev → NOTES_STORE=memory) this script's default is wrong;
  * set NOTES_STORE=memory yourself, or run it through `just seed`.
  */
-import { createServer, composeOptionsFromEnv, composeNotesService } from "../server/index.ts";
+import { createServer } from "../server/index.ts";
+import {
+  composeNotesService,
+  composeOptionsFromEnv,
+} from "../server/services/index.ts";
 
 const SEEDS: { title: string; body: string }[] = [
   {
@@ -34,9 +38,8 @@ const SEEDS: { title: string; body: string }[] = [
 
   {
     title: "Mmm, donuts",
-    body: "I am not so hot as you, my dear. But I am a certified **lover of a donut**. It is what it is. Mmmmmmmmmmm…\n\n### How I know a good donut\n\nA little *method* for a proper donut — here is the SQL behind a Tuesday that went well:\n\n```sql\nSELECT donut.title, donut.glaze, donut.fried_at\nFROM donut\nWHERE donut.quality = 'certified'\nORDER BY donut.fried_at DESC\nLIMIT 3;\n```\n\nThe Go I wish I could reach for when the glaze slides off:\n\n```go\nfunc (d *Donut) RetainGlaze() error {\n    if d.Cold {\n        return errors.New(\"glaze will slide off a cold donut\")\n    }\n    return d.Reglaze(\"glossy\")\n}\n```\n\nAnd the TypeScript that types the donut, because of course:\n\n```ts\ninterface Donut {\n  title: string;\n  glaze: \"glossy\" | \"sticky\" | \"sliding-off\";\n  quality: \"certified\" | \"masquerading\";\n  friedAt: number;\n}\n\nfunction score(d: Donut): number {\n  switch (d.quality) {\n    case \"certified\":\n      return 10;\n    default:\n      return 0;\n  }\n}\n```\n\n| quality | score |\n| ------- | ----- |\n| warm | 10/10 |\n| cold | 3/10 |\n| plain bagel, masquerading | 0/10 |\n\n> Mmmmmmmmmmm…",
+    body: 'I am not so hot as you, my dear. But I am a certified **lover of a donut**. It is what it is. Mmmmmmmmmmm…\n\n### How I know a good donut\n\nA little *method* for a proper donut — here is the SQL behind a Tuesday that went well:\n\n```sql\nSELECT donut.title, donut.glaze, donut.fried_at\nFROM donut\nWHERE donut.quality = \'certified\'\nORDER BY donut.fried_at DESC\nLIMIT 3;\n```\n\nThe Go I wish I could reach for when the glaze slides off:\n\n```go\nfunc (d *Donut) RetainGlaze() error {\n    if d.Cold {\n        return errors.New("glaze will slide off a cold donut")\n    }\n    return d.Reglaze("glossy")\n}\n```\n\nAnd the TypeScript that types the donut, because of course:\n\n```ts\ninterface Donut {\n  title: string;\n  glaze: "glossy" | "sticky" | "sliding-off";\n  quality: "certified" | "masquerading";\n  friedAt: number;\n}\n\nfunction score(d: Donut): number {\n  switch (d.quality) {\n    case "certified":\n      return 10;\n    default:\n      return 0;\n  }\n}\n```\n\n| quality | score |\n| ------- | ----- |\n| warm | 10/10 |\n| cold | 3/10 |\n| plain bagel, masquerading | 0/10 |\n\n> Mmmmmmmmmmm…',
   },
-
 
   {
     title: "Bart",
