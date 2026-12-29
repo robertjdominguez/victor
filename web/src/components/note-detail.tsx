@@ -105,7 +105,8 @@ export function NoteDetail({ id }: { id: string }) {
             }}
           />
           <CardDescription>
-            created {new Date(n.createdAt).toLocaleString()}
+            created{" "}
+            {new Date(n.createdAt).toLocaleString("en-US", { timeZone: "UTC" })}
             {dirty && !pristine && " — unsaved changes"}
           </CardDescription>
         </CardHeader>

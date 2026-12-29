@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { NotesStoreProvider } from "@/hooks/notes-store";
+import { AppSidebar } from "@/components/app-sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { notesApi } from "@/lib/notes-api";
 import "./globals.css";
 
@@ -45,10 +47,17 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <NotesStoreProvider initial={initial}>
-            {children}
+            <SidebarProvider>
+              <div className="flex min-h-dvh w-full">
+                <AppSidebar />
+                <SidebarInset className="flex min-w-0 flex-1 flex-col">
+                  {children}
+                </SidebarInset>
+              </div>
+            </SidebarProvider>
             <Toaster richColors position="top-center" />
           </NotesStoreProvider>
         </ThemeProvider>
