@@ -6,7 +6,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
-import { vim } from "@replit/codemirror-vim";
+import { vim, Vim } from "@replit/codemirror-vim";
 
 // CodeMirror's *default* highlight palette is tuned for a white page and uses
 // fixed hexes (tags.meta -> #404740, tags.labelName -> #219, ...). On our
@@ -160,23 +160,43 @@ export interface VimNoteEditorProps {
   autoFocus?: boolean;
 }
 
+export interface VimNoteEditorHandle {
+  focus: () => void;
+}
+
 // The body is a vim-mode CodeMirror 6 editor. It owns its own state after
 // mount (typing, motions, marks, registers all live in the view); the
 // parent is notified of every document change through `onChange` so it can
 // track the draft and dirty flag. `initial` is only the seed.
-export function VimNoteEditor({
-  initial,
-  onChange,
-  onDirty,
-  onSave,
-  autoFocus = true,
-}: VimNoteEditorProps) {
+export const VimNoteEditor = React.forwardRef<
+  VimNoteEditorHandle,
+  VimNoteEditorProps
+>(function VimNoteEditor(
+  { initial, onChange, onDirty, onSave, autoFocus = true },
+  ref,
+) {
   // Keep the save handler fresh without rebuilding the extension set each
   // render — reconfiguring on every render would drop vim's key state.
   const onSaveRef = React.useRef(onSave);
   React.useEffect(() => {
     onSaveRef.current = onSave;
   }, [onSave]);
+
+  // Store a reference to the editor view for programmatic focus.
+  const viewRef = React.useRef<EditorView | null>(null);
+  React.useImperativeHandle(ref, () => ({
+    focus: () => {
+      viewRef.current?.focus();
+    },
+  }));
+
+  // Register `:wq` once on mount. The vim instance's `Vim.defineEx` is
+  // global, so we only need to do this when the editor first appears.
+  React.useEffect(() => {
+    Vim.defineEx("wq", "wq", () => {
+      onSaveRef.current();
+    });
+  }, []);
 
   const extensions = React.useMemo(
     () => [
@@ -214,6 +234,10 @@ export function VimNoteEditor({
       value={initial}
       autoFocus={autoFocus}
       extensions={extensions}
+      ref={(handle) => {
+        // @uiw/react-codemirror exposes { view: EditorView } on the ref.
+        (viewRef as React.MutableRefObject<EditorView | null>).current = handle?.view ?? null;
+      }}
       basicSetup={{
         lineNumbers: true,
         foldGutter: true,
@@ -229,4 +253,4 @@ export function VimNoteEditor({
       }}
     />
   );
-}
+});

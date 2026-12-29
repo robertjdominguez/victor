@@ -7,10 +7,8 @@ import { Label } from '@/components/ui/label'
 import { VimNoteEditor } from '@/components/vim-note-editor'
 
 /**
- * The compose card shared by the `New note` page and the per-note edit
- * mode: a large title input on top, the vim-mode editor below, and a tiny
- * kbd hint. Pure — no store, no router. The parent owns the draft, decides
- * what "save" means (create vs. update), and controls the header buttons.
+ * When true, the editor gets initial focus instead of the title input.
+ * Used when entering edit mode from the rendered view via `i`.
  */
 export interface NoteFormProps {
   title: string
@@ -26,6 +24,8 @@ export interface NoteFormProps {
   onBodyChange: (next: string) => void
   onDirty: () => void
   onSave: () => void
+  /** When true, the editor receives initial focus; the title input does not. */
+  focusEditor?: boolean
 }
 
 export function NoteForm({
@@ -39,6 +39,7 @@ export function NoteForm({
   onBodyChange,
   onDirty,
   onSave,
+  focusEditor = false,
 }: NoteFormProps) {
   return (
     <Card className='gap-5 flex-1 min-h-0'>
@@ -52,7 +53,7 @@ export function NoteForm({
           className='h-auto border-none bg-transparent px-0 text-2xl font-semibold tracking-tight shadow-none focus-visible:ring-0'
           value={title}
           placeholder='Title'
-          autoFocus
+          autoFocus={!focusEditor}
           onChange={e => {
             onTitleChange(e.target.value)
             onDirty()
@@ -68,8 +69,7 @@ export function NoteForm({
           <VimNoteEditor
             key={editorKey}
             initial={body}
-            // Don't steal focus from the title input on the New note page.
-            autoFocus={false}
+            autoFocus={focusEditor}
             onChange={next => {
               onBodyChange(next)
               onDirty()

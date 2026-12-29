@@ -23,6 +23,26 @@ export function NoteDetail({ id }: { id: string }) {
   const [dirty, setDirty] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
+  // When in view mode, pressing `i` enters edit mode (vim convention:
+  // enter insert mode). The editor gets initial focus.
+  const [focusEditor, setFocusEditor] = React.useState(false)
+
+  React.useEffect(() => {
+    if (mode !== 'view') return
+    function handler(e: KeyboardEvent) {
+      // Ignore if the user is typing in a form element (unlikely in view mode
+      // but be safe).
+      if (e.target !== document.body) return
+      if (e.key === 'i' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        setFocusEditor(true)
+        setMode('edit')
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [mode])
+
   // When the store's note changes underneath us and the form is
   // pristine (no typing yet), follow it. If the user had typed, the
   // store moving would silently overwrite their work — we would have
@@ -97,6 +117,7 @@ export function NoteDetail({ id }: { id: string }) {
                   setTitle(n.title)
                   setBody(n.body)
                   setDirty(false)
+                  setFocusEditor(false)
                   setMode('view')
                 }}
               >
@@ -155,10 +176,14 @@ export function NoteDetail({ id }: { id: string }) {
             </>
           }
           editorKey={n.id}
+          focusEditor={focusEditor}
           onTitleChange={setTitle}
           onBodyChange={setBody}
           onDirty={() => setDirty(true)}
-          onSave={() => void save().then(() => setMode('view'))}
+          onSave={() => void save().then(() => {
+            setFocusEditor(false)
+            setMode('view')
+          })}
         />
       )}
     </main>
