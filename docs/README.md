@@ -126,6 +126,8 @@ victor/
       options.ts              # shared compose options (stores, env)
       notes.ts                # notes service composition
       agent.ts                # agent service composition
+    utils/
+      cors.ts                 # shared transport helpers (CORS origins)
     http/routes.ts            # the /notes HTTP adapter
     http/agent-routes.ts      # the /agent HTTP adapter
     mcp.ts                    # the MCP entry point: the tool registry (stdio)

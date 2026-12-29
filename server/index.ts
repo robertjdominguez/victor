@@ -7,8 +7,12 @@ import {
   composeOptionsFromEnv,
   type AgentComposeOptions,
 } from "./services/index.ts";
+import { resolveCorsOrigin } from "./utils/cors.ts";
+import { resolvePort } from "./utils/port.ts";
 
 export type { ComposeOptions } from "./services/index.ts";
+export { resolveCorsOrigin } from "./utils/cors.ts";
+export { resolvePort } from "./utils/port.ts";
 
 /**
  * Transport options: CORS is a transport choice (same family as the
@@ -19,44 +23,6 @@ export interface ServerOptions extends AgentComposeOptions {
   port?: number;
   /** which origins may cross (CORS); wins over NOTES_CORS_ORIGIN */
   corsOrigin?: string | string[];
-}
-
-/**
- * The CORS origin(s) may cross from the browser: a comma-separated list
- * (the env contract is one line, so it is a string) and an explicit
- * value when composed. The wildcard "*" is a supported value for a
- * public API; the default (no origin) lets no browser through.
- */
-function resolveCorsOrigin(
-  explicit?: string | string[],
-): string | string[] | undefined {
-  if (explicit !== undefined) return explicit;
-  const raw = process.env.NOTES_CORS_ORIGIN;
-  if (raw === undefined || raw === "") return undefined;
-  return raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-/**
- * Port resolution: an explicit option is a programming choice and always
- * wins; otherwise PORT from the environment is a deployment choice
- * (containers, CI); neither = an ephemeral port, the safe default for
- * tests and tools. A PORT that cannot be a port is a startup error, not
- * a silent fallback — a bad deployment choice must fail loudly.
- */
-function resolvePort(explicit?: number): number {
-  if (explicit !== undefined) return explicit;
-  const raw = process.env.PORT;
-  if (raw === undefined || raw === "") return 0;
-  const port = Number(raw);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(
-      `PORT must be an integer between 0 and 65535, got "${raw}"`,
-    );
-  }
-  return port;
 }
 
 /**
