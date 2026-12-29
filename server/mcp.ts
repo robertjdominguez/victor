@@ -7,7 +7,7 @@ import {
   composeNotesService,
   composeOptionsFromEnv,
   type ComposeOptions,
-} from "./index.ts";
+} from "./services/index.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
 import { registerAgentTools } from "./mcp/agent.ts";
 
@@ -15,7 +15,7 @@ import { registerAgentTools } from "./mcp/agent.ts";
  * The MCP face: the domains' contracts spoken over one more protocol,
  * for agent clients that speak tool calls.
  *
- * The same discipline as routes.ts: the adapter maps and the domain
+ * The same discipline as the HTTP adapters: the adapter maps and the domain
  * decides — the core here knows no domain names; each domain contributes
  * one registrar (a module in ./mcp/), and a face is a registry of those
  * registrations. Adding a domain to this face is one module and one
@@ -23,7 +23,7 @@ import { registerAgentTools } from "./mcp/agent.ts";
  *
  * The agent domain joins the same way as any other: its registrar is
  * one module (./mcp/agent.ts) and one call in createMcpServer(). The
- * ModelClient is composed in server/index.ts (the composition root),
+ * ModelClient is composed in server/services (the composition root),
  * as the notes storage is.
  */
 

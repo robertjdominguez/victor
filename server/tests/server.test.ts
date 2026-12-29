@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NoteSchema, type NotesService } from "@victor/notes";
-import { createServer } from "./index.ts";
-import { createNotesRoutes } from "./routes.ts";
+import { createServer } from "../index.ts";
+import { createNotesRoutes } from "../http/routes.ts";
 
 /**
  * HTTP tests: the domain as a machine sees it. Real Bun server, real JSON

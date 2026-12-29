@@ -11,7 +11,7 @@ import {
   createAgentMemoryStorage,
   createNotesMemoryStorage,
 } from "@victor/storage";
-import { createAgentRoutes, buildNotesTools } from "./agent-routes.ts";
+import { createAgentRoutes, buildNotesTools } from "../http/agent-routes.ts";
 
 /**
  * A scripted model that emits a known sequence of completions.
@@ -57,7 +57,10 @@ describe("POST /agent (sync)", () => {
     });
     const routes = createAgentRoutes({ service, log: () => {} });
     const res = await routes.handle(
-      new Request("http://t/agent", { method: "POST", ...j({ goal: "hello" }) }),
+      new Request("http://t/agent", {
+        method: "POST",
+        ...j({ goal: "hello" }),
+      }),
       new URL("http://t/agent"),
     );
     expect(res.status).toBe(200);
@@ -69,9 +72,7 @@ describe("POST /agent (sync)", () => {
 
   test("a goal that hits an unknown tool returns a 400 with the domain error", async () => {
     const { service } = compose({
-      script: [
-        { kind: "tool", tool: { name: "no_such_tool", args: {} } },
-      ],
+      script: [{ kind: "tool", tool: { name: "no_such_tool", args: {} } }],
     });
     const routes = createAgentRoutes({ service, log: () => {} });
     const res = await routes.handle(
@@ -129,7 +130,10 @@ describe("POST /agent/stream (SSE)", () => {
   test("emits step events for tool calls and the answer, then done", async () => {
     const { service, notesService } = compose({
       script: [
-        { kind: "tool", tool: { name: "notes_create", args: { title: "sse-note" } } },
+        {
+          kind: "tool",
+          tool: { name: "notes_create", args: { title: "sse-note" } },
+        },
         { kind: "answer", text: "created it" },
       ],
     });
@@ -177,9 +181,7 @@ describe("POST /agent/stream (SSE)", () => {
 
   test("a run that fails still emits a done event with failed status", async () => {
     const { service } = compose({
-      script: [
-        { kind: "tool", tool: { name: "no_such_tool", args: {} } },
-      ],
+      script: [{ kind: "tool", tool: { name: "no_such_tool", args: {} } }],
     });
     const routes = createAgentRoutes({ service, log: () => {} });
     const res = await routes.handle(

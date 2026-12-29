@@ -43,7 +43,7 @@ function described(
 
 /**
  * The agent's tool table, derived from the notes service. Names and
- * schemas must agree with the MCP notes registrar (../mcp/notes.ts) —
+ * schemas must agree with the MCP notes registrar (./mcp/notes.ts) —
  * one domain, one naming rule, across faces.
  */
 function buildTools(
