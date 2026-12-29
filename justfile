@@ -11,16 +11,16 @@ web-dev:
 
 # Run both the server and the ui together
 dev-all:
-    # `just` runs recipes in `sh`, not bash — `wait %n` (a job
-    # specifier) is not portable. $! is the most-recent background
-    # PID and *is* portable: capture it at spawn time, then wait on
-    # the PIDs. SIGINT from Ctrl-C still kills the whole process
-    # group, and the foreground `wait` returns.
+    # `just` runs recipes in `sh`, not bash. `sh` does not set `$!`
+    # under `set -u`, and it has no `wait %n` job-specifier — the only
+    # portable wait is the bare `wait`, which waits for all
+    # background children. Ctrl-C kills the whole process group and
+    # the foreground `wait` returns.
     (NOTES_STORE=memory \
     NOTES_CORS_ORIGIN="http://localhost:${DEV_UI_PORT:-3001}" \
-    PORT="${DEV_PORT:-3000}" bun --watch server/index.ts) 2>&1 | sed 's/^/[api] /' & API=$!
-    (cd web && PORT="${DEV_UI_PORT:-3001}" bun dev) 2>&1 | sed 's/^/[web] /' & WEB=$!
-    wait $API $WEB
+    PORT="${DEV_PORT:-3000}" bun --watch server/index.ts) 2>&1 | sed 's/^/[api] /' &
+    (cd web && PORT="${DEV_UI_PORT:-3001}" bun dev) 2>&1 | sed 's/^/[web] /' &
+    wait
 
 # Run the tests
 test:
