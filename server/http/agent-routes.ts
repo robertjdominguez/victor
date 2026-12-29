@@ -12,7 +12,7 @@ import {
   UpdateNoteSchema,
 } from "@victor/notes";
 import { z, ZodError } from "zod";
-import type { HttpRoutes } from "../http-routes.ts";
+import type { HttpRoutes } from "./http-routes.ts";
 
 /**
  * The HTTP face for the agent domain. Translates requests to the

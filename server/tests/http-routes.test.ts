@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { HttpRoutes } from "./http-routes.ts";
+import type { HttpRoutes } from "../http/http-routes.ts";
 
 describe("HttpRoutes", () => {
   test("the registry dispatches by matches() before handle()", async () => {

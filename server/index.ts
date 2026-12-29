@@ -1,6 +1,6 @@
 import { createNotesRoutes } from "./http/routes.ts";
 import { createAgentRoutes } from "./http/agent-routes.ts";
-import type { HttpRoutes } from "./http-routes.ts";
+import type { HttpRoutes } from "./http/http-routes.ts";
 import {
   composeNotesService,
   composeAgentService,
