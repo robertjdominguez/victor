@@ -147,23 +147,37 @@
   line-height: 1.25;
   margin: 1.5em 0 0.5em;
 }
-.notes-md h1 { font-size: 1.75em; margin-top: 0.75em; }
+.notes-md h1 {
+  font-size: 1.75em;
+  margin-top: 0.75em;
+}
 .notes-md h2 {
   font-size: 1.35em;
   padding-bottom: 0.25em;
   border-bottom: 1px solid var(--border);
 }
-.notes-md h3 { font-size: 1.15em; }
-.notes-md p { margin: 1em 0; }
+.notes-md h3 {
+  font-size: 1.15em;
+}
+.notes-md p {
+  margin: 1em 0;
+}
 .notes-md a {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.notes-md strong { font-weight: 600; }
+.notes-md strong {
+  font-weight: 600;
+}
 .notes-md ul,
-.notes-md ol { margin: 1em 0; padding-left: 1.5em; }
-.notes-md li { margin: 0.25em 0; }
+.notes-md ol {
+  margin: 1em 0;
+  padding-left: 1.5em;
+}
+.notes-md li {
+  margin: 0.25em 0;
+}
 .notes-md blockquote {
   border-left: 3px solid var(--border);
   margin: 1em 0;
@@ -205,28 +219,49 @@
   padding: 0.4em 0.7em;
   text-align: left;
 }
-.notes-md img { max-width: 100%; }
-
+.notes-md img {
+  max-width: 100%;
+}
 /* Minimal highlight.js token palette (light-ish, reads in both themes).
    Only the common token classes; languages map onto a subset of these.     */
 .notes-md .hljs-comment,
-.notes-md .hljs-quote { color: var(--muted-foreground); font-style: italic; }
+.notes-md .hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
 .notes-md .hljs-keyword,
 .notes-md .hljs-selector-tag,
-.notes-md .hljs-literal { color: color-mix(in oklab, var(--primary), var(--destructive) 40%); font-weight: 600; }
+.notes-md .hljs-literal {
+  color: color-mix(in oklab, var(--primary), var(--destructive) 40%);
+  font-weight: 600;
+}
 .notes-md .hljs-string,
-.notes-md .hljs-attr { color: oklch(0.45 0.12 150); }
+.notes-md .hljs-attr {
+  color: oklch(0.45 0.12 150);
+}
 .notes-md .hljs-number,
 .notes-md .hljs-operator,
-.notes-md .hljs-punctuation { color: oklch(0.45 0.05 30); }
+.notes-md .hljs-punctuation {
+  color: oklch(0.45 0.05 30);
+}
 .notes-md .hljs-title,
 .notes-md .hljs-function,
-.notes-md .hljs-name { color: color-mix(in oklab, var(--primary), var(--primary-foreground) 30%); }
+.notes-md .hljs-name {
+  color: color-mix(in oklab, var(--primary), var(--primary-foreground) 30%);
+}
 .notes-md .hljs-type,
 .notes-md .hljs-variable,
 .notes-md .hljs-built_in,
-.notes-md .hljs-symbol { color: oklch(0.45 0.2 250); }
+.notes-md .hljs-symbol {
+  color: oklch(0.45 0.2 250);
+}
 .notes-md .hljs-tag,
-.notes-md .hljs-meta { color: var(--muted-foreground); }
-.notes-md .hljs-addition { background: color-mix(in oklab, oklch(0.7 0.15 150), transparent 70%); }
-.notes-md .hljs-deletion { background: color-mix(in oklab, var(--destructive), transparent 80%); }
+.notes-md .hljs-meta {
+  color: var(--muted-foreground);
+}
+.notes-md .hljs-addition {
+  background: color-mix(in oklab, oklch(0.7 0.15 150), transparent 70%);
+}
+.notes-md .hljs-deletion {
+  background: color-mix(in oklab, var(--destructive), transparent 80%);
+}
