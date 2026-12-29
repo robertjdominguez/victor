@@ -3,7 +3,7 @@
 import { Plus, FileText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { NoteCard } from "@/components/note-card";
+import { NoteRowList } from "@/components/note-row-list";
 import { useNotesStore } from "@/hooks/notes-store";
 
 export function NotesList() {
@@ -19,15 +19,7 @@ export function NotesList() {
 
   if (notes.length === 0) return <NewNoteCta />;
 
-  return (
-    <ul className="grid grid-cols-1 gap-3 py-2 sm:grid-cols-2 lg:grid-cols-3">
-      {notes.map((note) => (
-        <li key={note.id}>
-          <NoteCard note={note} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <NoteRowList notes={notes} />;
 }
 
 function NewNoteCta() {
