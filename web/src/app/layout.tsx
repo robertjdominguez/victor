@@ -6,6 +6,7 @@ import { NotesStoreProvider } from "@/hooks/notes-store";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppHeader } from "@/components/app-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { PageTransitionShell } from "@/components/page-transition";
 import { notesApi } from "@/lib/notes-api";
 import "./globals.css";
 
@@ -56,7 +57,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
                 <AppSidebar />
                 <SidebarInset className="flex min-w-0 flex-1 flex-col">
                   <AppHeader />
-                  {children}
+                  <PageTransitionShell>{children}</PageTransitionShell>
                 </SidebarInset>
               </div>
             </SidebarProvider>
