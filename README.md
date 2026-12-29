@@ -21,14 +21,14 @@ Requires [Bun](https://bun.sh) 1.3 or newer.
 ```sh
 bun install
 just test    # every suite in the workspace
-just serve   # notes: http://localhost:35271   (the port is chosen for you)
+just dev     # notes: http://localhost:3000, restarting on changes
 ```
 
 The server is the domain over the wire:
 
 ```sh
-curl -s localhost:35271/notes
-curl -s -X POST localhost:35271/notes -d '{"title":"hello","body":"world"}'
+curl -s localhost:3000/notes
+curl -s -X POST localhost:3000/notes -d '{"title":"hello","body":"world"}'
 ```
 
 Notes persist under `./notes/` by default (`NOTES_DIR` moves them); the storage
@@ -36,24 +36,14 @@ is a choice, not a fact — the domain does not know which one.
 
 ## Development environment
 
-`just serve` runs the domain as a raw process; the development environment runs
-it the way it ships — in a container, on a fixed port — and then steps into the
-ui's loop:
+`just dev` runs the server directly with Bun and restarts it when the code
+changes. The port is 3000 unless `DEV_PORT` in `.env` says otherwise. Ctrl-C
+stops it. `requests/notes.http` walks the whole `/notes` contract top to bottom,
+with each expected response captured next to its request.
 
-```sh
-just dev       # build + start the in-side (healthy), then the ui in dev mode — edit `ui/` and it hot-reloads
-just dev-down  # stop the stack (its state is kept)
-just dev-clean # stop it and wipe its state
-```
-
-The ports come from `.env` (`DEV_PORT`, `DEV_UI_PORT`, copied from
-`.env.example` on first run); `just dev` prints the URLs —
-`http://localhost:3000` for the wire, `http://localhost:3001` for the ui, by
-default. The ui runs in dev mode: edit under `ui/` and the browser refreshes
-without a rebuild — that is the loop. Stop it with Ctrl-C and the stack stays
-up, to be driven by hand: `requests/notes.http` walks the whole `/notes`
-contract top to bottom, with each expected response captured next to its
-request.
+Only the Postgres tests need Docker: `just db-test` starts a scratch database
+and runs every suite against it. `docker compose down` stops the database, and
+adding `-v` wipes it.
 
 ## Contributing
 

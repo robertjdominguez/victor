@@ -1,6 +1,6 @@
 # Victor · notes — the wire, by hand.
 #
-# Bring the server up first:  just dev   (or: bun server/index.ts)
+# Bring the server up first:  just dev
 # Every expected response below was captured against a live server —
 # if what you see differs, the server (or the comment) is lying.
 # Run top to bottom in any .http-capable client (nvim's REST client does).
@@ -92,9 +92,9 @@ DELETE {{baseUrl}}/notes/{{id}}
 
 ### 9 · 500 INTERNAL — the contract's last line: minimal on the wire,
 ### full in the operator's log. To make it happen in the dev box:
-###   docker exec victor-victor-1 chmod 000 /app/notes/<id>.json
+###   chmod 000 notes/<id>.json
 ###   (the request below then returns:)
 ###   {"error":{"code":"INTERNAL","message":"unexpected failure","issues":[]}} [500]
-###   docker exec victor-victor-1 chmod 600 /app/notes/<id>.json   # undo — 200 again
-### the logged stack (docker logs victor-victor-1) is the sink working as designed.
+###   chmod 600 notes/<id>.json   # undo — 200 again
+### the stack logged in the `just dev` terminal is the sink working as designed.
 GET {{baseUrl}}/notes/{{id}}

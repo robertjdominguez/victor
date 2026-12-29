@@ -1,6 +1,5 @@
 services:
-  # The scratch database for two jobs: the postgres adapter's test suite,
-  # and a dev environment that sets NOTES_STORE=postgres. Local scratch by
+  # The scratch database for the postgres adapter's test suite. Local scratch by
   # design — the credentials serve a single machine, and the production
   # story is the DSN, not these defaults.
   postgres:
@@ -20,61 +19,5 @@ services:
       retries: 15
       start_period: 3s
 
-  victor:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
-    image: victor:dev
-    environment:
-      PORT: ${DEV_PORT:-3000}
-      NOTES_STORE: ${NOTES_STORE:-json}
-      NOTES_DATABASE_URL: postgres://victor:victor@postgres:5432/victor
-    ports:
-      - ${DEV_PORT:-3000}:${DEV_PORT:-3000}
-    volumes:
-      - victor-store:/app/notes
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "fetch('http://localhost:'+process.env.PORT+'/notes').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 2s
-      timeout: 2s
-      retries: 15
-      start_period: 3s
-
-  # The web face of the same domains. Its port is its own local choice, the
-  # same rule as the server's: the port is passed from outside, never
-  # hardcoded, and the container listens on exactly what it serves.
-  ui:
-    build:
-      context: .
-      dockerfile: ui/Dockerfile
-    image: victor-ui:dev
-    environment:
-      PORT: ${DEV_UI_PORT:-3001}
-      VICTOR_API: http://victor:${DEV_PORT:-3000}
-    ports:
-      - ${DEV_UI_PORT:-3001}:${DEV_UI_PORT:-3001}
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "fetch('http://localhost:'+process.env.PORT+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
-        ]
-      interval: 2s
-      timeout: 2s
-      retries: 15
-      start_period: 3s
-
 volumes:
-  victor-store:
   victor-pg:

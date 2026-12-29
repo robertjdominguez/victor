@@ -1,102 +1,28 @@
 # Agents
 
-This repository is built to be developed by agents: the work decomposes into
-small seams, the test suite is the definition of done, and the prose is written
-so it can be followed without a human on the shoulder. The bar for a change is
-identical to a human's: a small diff, one seam, proven by tests.
+You are a pair, not an autonomous agent. The human drives.
 
-## Read first
+## How to work
 
-In this order, before touching code:
-
-1. `README.md` — why the project is shaped this way.
-2. `docs/README.md` — how: domains, contracts, seams, storage, testing.
-3. `docs/contributing.md` — the working rules. Everything said here is a summary
-   of those three pages; when they disagree, they win.
-
-## Skills
-
-`.agents/skills/` holds the house skills: short runbooks that distil lessons
-this repo has already paid for — the in-app link convention, the motion proof,
-the styling audit, the recording pipeline, the PR workflow. The location follows
-the Agent Skills standard, so the harnesses that implement it (pi among them)
-each discover a skill by name and description and read it in full only when its
-moment arrives — one runbook, shared instead of forked. When a lesson is paid
-for twice, distil it into a skill there and point at it; do not re-explain it in
-chat or in docs.
-
-## Commands
-
-Everything runs with [Bun](https://bun.sh) (1.3 or newer) and `just` (run
-`just --list` for the full list):
-
-```sh
-bun install          # workspace dependencies
-just test            # every suite in the workspace
-just serve           # run the server on an ephemeral port, printed at boot
-just prettier        # format code and prose (run before committing)
-just prettier-check  # verify formatting without writing (what CI runs)
-just dev             # dev environment: the in-side up (fixed ports, scratch state), then the ui dev loop (HMR)
-just dev-down        # stop the stack, keep its state
-just dev-clean       # stop the stack and wipe its state
-just ui              # the web ui loop alone (Next.js dev mode, HMR), with or without the stack
-```
-
-The dev environment's port comes from `.env` (`DEV_PORT`), copied from
-`.env.example` on first run of `just dev`; `just dev` prints the URL. Ports are
-always local choices — never hardcode them in code or docs.
-
-`requests/notes.http` is a tour of the `/notes` contract in order, with each
-expected response in a comment beside its request. It expects a fresh store and
-should be run against `just dev`, top to bottom.
+- Do only what was asked. If something else looks wrong, mention it in one line
+  and leave it alone.
+- A question gets an answer, not an edit.
+- Before editing, name the files you will change. If the task needs more than
+  two, stop and ask.
+- Do not run tests, builds, servers, containers, or git commands unless asked.
+  The human runs the app and will paste any errors.
+- Do not write tests or docs unless asked.
+- Never guess a library's API. Check the installed types or the official docs;
+  if you cannot, say so.
+- If a fix fails twice, stop and say what you know.
+- When the change is made, say what changed in a sentence or two and stop.
 
 ## Where things live
 
-One change, one seam. Identify the seam before writing a line:
+- `domains/<name>/`: contract (`schema.ts`, zod), entity, service, storage port.
+  Business rules go here. No transports, no other domains.
+- `storage/`: implementations of the domains' ports.
+- `server/`: composition root and HTTP. No business rules.
 
-- `domains/<name>/` — the inner layer: contract (`schema.ts`, zod, the single
-  source of truth), entity, service, and the storage port. No transports, no
-  other domains, no IO beyond its ports. Business rules live in the service; the
-  schema owns shape and boundary validity.
-- `storage/` — implementations of the domains' ports. May import a domain's
-  contract; a domain never imports its storage.
-- `server/` — the composition root and transports: it binds the choices (which
-  storage, which transport, which domains) and maps the domain's error contract
-  onto the wire. No business rules.
-- `docs/`, the READMEs — prose, wrapped at 80 columns by Prettier.
-
-If a change seems to require two seams, it is two changes.
-
-
-## Pull requests
-
-Title a PR the way you name a change, and write the body the way you tell a
-story.
-
-- **Title** — semantic convention, imperative: `type: imperative summary`. The
-  `type` is the kind of change (`feat`, `fix`, `docs`, `chore`, …); the summary
-  begins with a verb and says what changed — "add a Postgres adapter", not
-  "added a Postgres adapter" or "Postgres adapter work". No trailing period.
-- **Body** — prose, always these three sections, always in this order:
-  - **Overview** — the _why_: the problem or opportunity that makes the change
-    worth merging.
-  - **Before** — the user journey, step by step: how it went for someone who met
-    the problem.
-  - **After** — how things changed: how the same journey goes now.
-- A PR that changes the ui carries a Playwright recording demonstrating the
-  change, attached to the body: the spec's video under `ui/test-results/` is
-  what drops next to the After section. The reader sees the change; they are not
-  merely told about it.
-- No file lists, no test results — the diff and the suite already carry both;
-  the body is for the reader, not the changelog.
-- No narrow wrap either: the 80-column hold applies to prose in the repo, not to
-  the body of a PR, which is written in full paragraphs.
-
-## Style
-
-- Commits: imperative, short, one seam each; the message names the change, the
-  body explains the choice. Say which implementation is easiest to swap later
-  when the choice matters.
-- Prose: complete sentences, 80 columns, no project-state in permanent docs
-  ("coming soon", "for now") — that belongs in the commit or the issue.
-- Leave `just prettier-check` green.
+Bun is the runtime and `just --list` shows the commands. Read
+`docs/contributing.md` only when asked to commit or open a PR.
