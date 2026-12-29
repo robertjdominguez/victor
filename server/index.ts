@@ -21,9 +21,27 @@ export interface ComposeOptions {
   databaseUrl?: string;
 }
 
+export interface ComposeOptions {
+  /** the JSON store's directory; default "notes" (explicit when passed) */
+  dir?: string;
+  /**
+   * "memory" skips the disk entirely (embedding, tests); "postgres"
+   * trades the file for a shared database; default "json"
+   */
+  store?: "json" | "memory" | "postgres";
+  /** the Postgres connection URL; wins over NOTES_DATABASE_URL */
+  databaseUrl?: string;
+}
+
+/**
+ * Transport options: CORS is a transport choice (same family as the
+ * port), not a domain rule, so it sits with the HTTP face.
+ */
 export interface ServerOptions extends ComposeOptions {
   /** port to listen on; wins over the PORT environment (0 = let the OS choose) */
   port?: number;
+  /** which origins may cross (CORS); wins over NOTES_CORS_ORIGIN */
+  corsOrigin?: string | string[];
 }
 
 /**
@@ -68,6 +86,24 @@ export function composeOptionsFromEnv(): ComposeOptions {
 }
 
 /**
+ * The CORS origin(s) may cross from the browser: a comma-separated
+ * list (the env contract is one line, so it is a string) and an
+ * explicit value when composed. The wildcard "*" is a supported
+ * value for a public API; the default (no origin) lets no browser through.
+ */
+export function resolveCorsOrigin(
+  explicit?: string | string[],
+): string | string[] | undefined {
+  if (explicit !== undefined) return explicit;
+  const raw = process.env.NOTES_CORS_ORIGIN;
+  if (raw === undefined || raw === "") return undefined;
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
  * Port resolution: an explicit option is a programming choice and always
  * wins; otherwise PORT from the environment is a deployment choice
  * (containers, CI); neither = an ephemeral port, the safe default for tests
@@ -98,6 +134,14 @@ export function createServer(options: ServerOptions = {}): string {
   const routes = createNotesRoutes({
     service,
     log: console.error, // the choice: where failures speak. Only here.
+    cors: {
+      origin:
+        options.corsOrigin ??
+        resolveCorsOrigin() ??
+        (process.env.NOTES_CORS_ORIGIN
+          ? (process.env.NOTES_CORS_ORIGIN as string | string[])
+          : undefined),
+    },
   });
 
   const server = Bun.serve({

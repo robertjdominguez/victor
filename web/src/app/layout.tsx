@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { NotesStoreProvider } from "@/hooks/notes-store";
+import { notesApi } from "@/lib/notes-api";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -19,7 +21,22 @@ export const metadata: Metadata = {
   description: "Notes, with the architecture to outlast the stack.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/**
+ * The server renders the initial note list. A failure here means the
+ * API is down — pass null and the UI says so (the store's `loaded`
+ * flips to false and the page shows a "couldn't load" state).
+ */
+async function loadInitialNotes(): Promise<import("@/lib/notes-api").Note[] | null> {
+  try {
+    return await notesApi.list();
+  } catch {
+    return null;
+  }
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const initial = await loadInitialNotes();
+
   return (
     <html
       lang="en"
@@ -28,8 +45,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          {children}
-          <Toaster richColors position="top-center" />
+          <NotesStoreProvider initial={initial}>
+            {children}
+            <Toaster richColors position="top-center" />
+          </NotesStoreProvider>
         </ThemeProvider>
       </body>
     </html>
