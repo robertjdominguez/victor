@@ -38,6 +38,14 @@ db-test:
 mcp:
     bun server/mcp.ts
 
+# Run the agent-domain smoke test against the local model (ollama).
+# Requires: ollama running, AGENT_MODEL set to a model it knows.
+# `just mcp` is the production transport; this is the preflight that
+# proves the loop and the adapter wire shape before an external client
+# attempts it.
+agent-smoke:
+    bun scripts/agent-smoke.ts
+
 # Format everything
 prettier:
     bunx --bun prettier --write .
