@@ -29,6 +29,12 @@ interface NotesStoreValue {
   create: (input: CreateInput) => Promise<Note | null>;
   update: (id: string, input: UpdateInput) => Promise<Note | null>;
   remove: (id: string) => Promise<boolean>;
+  /**
+   * Server-side search. Returns the matched notes in the list view's
+   * order. An empty/whitespace query resolves to [] (the service treats
+   * it as "no search"), so callers can clear a box without a request.
+   */
+  search: (query: string) => Promise<Note[]>;
   refresh: () => Promise<void>;
 }
 
@@ -87,6 +93,17 @@ export function NotesStoreProvider({
         } catch (err) {
           toast.error(describeError(err));
           return false;
+        }
+      },
+      async search(query) {
+        const q = query.trim();
+        if (q === "") return [];
+        try {
+          const res = await notesApi.search(q);
+          return res.notes;
+        } catch (err) {
+          toast.error(describeError(err));
+          return [];
         }
       },
       refresh,
