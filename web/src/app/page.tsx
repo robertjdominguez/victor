@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
  */
 export default function Home() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6">
       <h1 className="text-4xl font-semibold tracking-tight">Victor</h1>
       <p className="text-sm text-muted-foreground">
         A notes app. The notes live a screen away.
