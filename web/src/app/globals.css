@@ -222,24 +222,6 @@
 .notes-md img {
   max-width: 100%;
 }
-
-/* Card-preview variant of .notes-md: same rendering, zero inter-block
-   spacing. The card clamps to a couple of lines, so the 1em margins the
-   full editor uses would otherwise leave a gap between the date row and
-   the preview text. */
-.notes-md-preview .notes-md h1,
-.notes-md-preview .notes-md h2,
-.notes-md-preview .notes-md h3,
-.notes-md-preview .notes-md h4,
-.notes-md-preview .notes-md p,
-.notes-md-preview .notes-md ul,
-.notes-md-preview .notes-md ol,
-.notes-md-preview .notes-md blockquote,
-.notes-md-preview .notes-md pre,
-.notes-md-preview .notes-md table {
-  margin: 0;
-}
-
 /* Minimal highlight.js token palette (light-ish, reads in both themes).
    Only the common token classes; languages map onto a subset of these.     */
 .notes-md .hljs-comment,
