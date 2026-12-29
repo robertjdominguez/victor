@@ -41,70 +41,51 @@ export function createOllamaModelClient(
   const timeoutMs = options.timeoutMs ?? 120_000;
 
   /**
-   * Translate the harness's ModelClientOptions to Ollama's body shape:
+   * Translate the harness's ModelClientOptions to Ollama's body shape.
    *
-   *   { model, messages: [{ role, content, tool_calls? }], tools: [...] }
+   * Ollama 0.34.x does not accept "tool"-role messages in the request
+   * body. The accepted pattern for feeding results back is to encode
+   * the call and its result into a user message:
    *
-   * The harness's `context` is a flat transcript — goal, then steps in
-   * order — and we collapse it into Ollama's messages array. A step
-   * that is a tool call becomes an assistant message with tool_calls;
-   * the matching result (the next step, if it is a tool result) becomes
-   * a tool-role message.
+   *   [user: goal]
+   *   [user: TOOL RESULT: notes_create → {…json…}]
+   *   [user: ... next instruction]
+   *
+   * This loses the assistant/tool framing the OpenAI API provides,
+   * but it is the only path that works. When Ollama adds tool-role
+   * message support, switch back to the canonical shape.
    */
   function toOllamaMessages(o: ModelClientOptions): {
     role: string;
     content: string;
-    tool_calls?: { function: { name: string; arguments: string } }[];
-    name?: string;
   }[] {
-    const out: {
-      role: string;
-      content: string;
-      tool_calls?: { function: { name: string; arguments: string } }[];
-      name?: string;
-    }[] = [];
+    const out: { role: string; content: string }[] = [];
     const ctx = o.context ?? [];
-    // context[0] is { goal } — the system message
     const goal = (ctx[0] as { goal?: string } | undefined)?.goal ?? "";
     if (goal) out.push({ role: "user", content: goal });
-    // the rest: steps in order. A step is { kind: "tool", tool, args, result, isError }
-    // or { kind: "answer", summary }.
     for (let i = 1; i < ctx.length; i++) {
       const step = ctx[i] as {
         kind: string;
-        tool?: { name: string; inputSchema: unknown };
+        tool?: { name: string };
         args?: Record<string, unknown>;
         result?: unknown;
         isError?: boolean;
         summary?: string;
       };
       if (step.kind === "tool") {
-        // an assistant message carrying the tool_call the model issued
+        const label = step.isError ? "ERROR" : "RESULT";
         out.push({
-          role: "assistant",
-          content: "",
-          tool_calls: [
-            {
-              function: {
-                name: step.tool?.name ?? "",
-                arguments: JSON.stringify(step.args ?? {}),
-              },
-            },
-          ],
+          role: "user",
+          content:
+            `${label} from "${step.tool?.name ?? "unknown"}": ` +
+            `${JSON.stringify(step.result ?? null)}\n` +
+            `Continue based on the result above. ` +
+            `If the goal is complete, give your final answer. ` +
+            `Otherwise, use another tool to continue.`,
         });
-        // a tool-role message with the result
-        out.push({
-          role: "tool",
-          name: step.tool?.name ?? "",
-          content: JSON.stringify(step.result ?? null),
-        });
-      } else if (step.kind === "answer") {
-        // an answer step is the terminal step of the previous run; in
-        // the context of a new run we treat it as the model's prior
-        // statement. In practice we only ever see it as the last step
-        // of the last run; the harness does not feed it back as a new
-        // input. Defensively: render it as an assistant message.
-        out.push({ role: "assistant", content: step.summary ?? "" });
+      } else if (step.kind === "answer" && step.summary) {
+        // Only appears in replay of a previous run; defensively include it.
+        out.push({ role: "user", content: `(previous answer) ${step.summary}` });
       }
     }
     return out;
@@ -116,14 +97,18 @@ export function createOllamaModelClient(
         model: o.model ?? model,
         stream: false,
         messages: toOllamaMessages(o),
-        tools: (o.tools ?? []).map((t) => ({
-          type: "function",
-          function: {
-            name: t.name,
-            description: t.description,
-            parameters: t.inputSchema,
-          },
-        })),
+        ...(o.tools && o.tools.length > 0
+          ? {
+              tools: o.tools.map((t) => ({
+                type: "function" as const,
+                function: {
+                  name: t.name,
+                  description: t.description,
+                  parameters: t.inputSchema,
+                },
+              })),
+            }
+          : {}),
       };
 
       const ctrl = new AbortController();
@@ -155,18 +140,29 @@ export function createOllamaModelClient(
       const json = (await res.json()) as {
         message?: {
           content?: string;
-          tool_calls?: { function: { name: string; arguments: string } }[];
+          tool_calls?: {
+            function: { name: string; arguments: unknown };
+          }[];
         };
       };
 
       const msg = json.message ?? {};
       if (msg.tool_calls && msg.tool_calls.length > 0) {
         const call = msg.tool_calls[0];
-        let args: Record<string, unknown> = {};
-        try {
-          args = JSON.parse(call.function.arguments ?? "{}");
-        } catch {
-          args = { _raw: call.function.arguments };
+        const rawArgs = call.function.arguments;
+        // Ollama may return arguments as a JSON object or as a JSON string,
+        // depending on the model and version. Handle both.
+        let args: Record<string, unknown>;
+        if (typeof rawArgs === "string") {
+          try {
+            args = JSON.parse(rawArgs);
+          } catch {
+            args = { _raw: rawArgs };
+          }
+        } else if (rawArgs && typeof rawArgs === "object") {
+          args = rawArgs as Record<string, unknown>;
+        } else {
+          args = {};
         }
         return {
           kind: "tool",
