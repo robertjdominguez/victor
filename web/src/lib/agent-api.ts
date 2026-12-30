@@ -84,7 +84,7 @@ export interface PriorTurn {
  * new run is a continuation rather than a fresh start.
  *
  * Returns a promise that resolves on `done` and rejects on transport
- * failure or a well-formed failure before the stream closes.
+ * failure, including a stream that closes before `done`.
  */
 export async function runAgent(
   goal: string,
@@ -125,6 +125,7 @@ export async function runAgent(
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let finished = false;
 
   const handleBlock = (block: string) => {
     let event = "message";
@@ -143,6 +144,7 @@ export async function runAgent(
     }
     if (event === "step") onStep(data as AgentStep);
     else if (event === "done") {
+      finished = true;
       const d = data as { status: AgentRunStatus; run?: AgentRun; error?: AgentFailure };
       onDone({
         status: d.status,
@@ -161,5 +163,12 @@ export async function runAgent(
       handleBlock(buffer.slice(0, sep));
       buffer = buffer.slice(sep + 2);
     }
+  }
+
+  if (!finished) {
+    throw new Error(
+      "The connection dropped before the run finished. It may still be " +
+        "running: check your notes before asking again.",
+    );
   }
 }

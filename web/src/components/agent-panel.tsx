@@ -31,6 +31,7 @@ import {
   type PriorTurn,
   runAgent,
 } from "@/lib/agent-api";
+import { useNotesStore } from "@/hooks/notes-store";
 
 /**
  * Derive a human-readable title for a tool step from the wire shape
@@ -97,6 +98,7 @@ export function AgentPanel({ open }: { open: boolean }) {
   const [stickToBottom, setStickToBottom] = React.useState(true);
   const [turns, setTurns] = React.useState<TurnState[]>([]);
   const [draft, setDraft] = React.useState("");
+  const { refresh } = useNotesStore();
 
   const busy =
     turns.length > 0 &&
@@ -220,6 +222,9 @@ export function AgentPanel({ open }: { open: boolean }) {
             ? cause.message
             : "could not reach the agent API",
       }));
+    } finally {
+      // Even a failed run may have changed notes before it stopped.
+      void refresh();
     }
   }
 
