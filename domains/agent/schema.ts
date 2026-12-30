@@ -39,8 +39,11 @@ export const AgentStepSchema = z.discriminatedUnion("kind", [
     kind: z.literal("tool"),
     tool: AgentToolSchema,
     args: z.record(z.string(), z.unknown()),
-    /** the tool's result, or its error's wire shape ({error:{code,message,issues}}) */
-    result: z.unknown(),
+    /**
+     * the tool's result, or its error's wire shape ({error:{code,message,issues}});
+     * null when the tool returns nothing (a delete), since JSON drops undefined
+     */
+    result: z.unknown().default(null),
     isError: z.boolean(),
   }),
   z.object({
