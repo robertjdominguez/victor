@@ -12,7 +12,7 @@ import { AgentPanel } from "@/components/agent-panel";
  * is rendered between the sidebar and the agent panel.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const [agentOpen, setAgentOpen] = React.useState(false);
+  const [agentOpen, setAgentOpen] = React.useState(true);
 
   return (
     <div className="flex h-dvh w-full overflow-hidden">
