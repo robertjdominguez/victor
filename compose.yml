@@ -20,8 +20,8 @@ services:
       retries: 15
       start_period: 3s
 
-  # The composition root. The web UI is a separate front-end (Next.js)
-  # that talks to this server's HTTP — not a compose member.
+  # The composition root: the same domains, over HTTP and MCP. Postgres is
+  # its database; the web ui (below) talks to it from the browser.
   server:
     build: ./server
     depends_on:
@@ -31,8 +31,28 @@ services:
       STORE: ${STORE:-postgres}
       DB_URL: postgres://victor:victor@postgres:5432/victor
       PORT: 3000
+      # Let the browser (talking to the web UI) cross to the api.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
     ports:
       - ${DEV_PORT:-3000}:3000
+
+  # The web ui (Next.js). The api calls are client-side, so the URL the
+  # browser uses is baked in at build time (NEXT_PUBLIC_API_URL), not a
+  # runtime env: from the browser's point of view the api is on its own
+  # machine, localhost. The server above allows that origin via CORS.
+  web:
+    build:
+      context: ./web
+      args:
+        # Override where the browser reaches the api when the ui is
+        # served from a remote box (tailnet). Default: localhost.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+    depends_on:
+      - server
+    environment:
+      NODE_ENV: production
+    ports:
+      - ${DEV_UI_PORT:-3001}:3001
 
 volumes:
   victor-pg:

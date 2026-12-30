@@ -21,7 +21,7 @@ export { resolvePort } from "./utils/port.ts";
 export interface ServerOptions extends AgentComposeOptions {
   /** port to listen on; wins over the PORT environment (0 = let the OS choose) */
   port?: number;
-  /** which origins may cross (CORS); wins over NOTES_CORS_ORIGIN */
+  /** which origins may cross (CORS); wins over CORS_ORIGINS */
   corsOrigin?: string | string[];
 }
 
@@ -44,8 +44,8 @@ export function createServer(options: ServerOptions = {}): string {
     origin:
       options.corsOrigin ??
       resolveCorsOrigin() ??
-      (process.env.NOTES_CORS_ORIGIN
-        ? (process.env.NOTES_CORS_ORIGIN as string | string[])
+      (process.env.CORS_ORIGINS
+        ? (process.env.CORS_ORIGINS as string | string[])
         : undefined),
   };
 
