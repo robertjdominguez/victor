@@ -19,12 +19,16 @@ import type { HttpRoutes } from "./http-routes.ts";
  * service and the domain's error contract onto the wire, no domain
  * rules in this file.
  *
- * Two operations:
+ * The operations:
  *
  *   POST /agent         — run the harness, return the finished run (JSON)
  *   POST /agent/stream  — run the harness, emit each step as an SSE event
  *
- * Both accept an optional `context` field: an array of prior turns
+ *   GET /agent/conversations      — past conversations, latest first
+ *   GET /agent/conversations/:id  — one conversation, with its runs
+ *
+ * A run accepts an optional `conversationId`, which files it under that
+ * conversation, and an optional `context` field: an array of prior turns
  * (each { goal, steps, answer? }) the harness will seed its model
  * context with, so the run continues a thread rather than starting a
  * new one.
@@ -129,7 +133,8 @@ async function readBody(req: Request): Promise<Record<string, unknown>> {
 function agentFailure(cors: Headers, err: unknown): Response | null {
   if (err instanceof MalformedBodyError) return json(err.toJSON(), 400, cors);
   if (err instanceof AgentError) {
-    const status = 400; // all agent errors are client-fixable at HTTP level
+    // the rest are client-fixable at HTTP level
+    const status = err.code === "NOT_FOUND" ? 404 : 400;
     return json(err.toJSON(), status, cors);
   }
   if (err instanceof ZodError) {
@@ -173,7 +178,7 @@ export function createAgentRoutes({
 
   const allow = () => {
     const h = new Headers();
-    h.set("access-control-allow-methods", "POST, OPTIONS");
+    h.set("access-control-allow-methods", "GET, POST, OPTIONS");
     h.set("access-control-allow-headers", "content-type");
     h.set("access-control-max-age", "600");
     return h;
@@ -326,6 +331,37 @@ export function createAgentRoutes({
           }),
           { status: 200, headers: sseResponse(corsH(req)) },
         );
+      }
+
+      // ── GET /agent/conversations[/:id] ──────────────────────────────────
+      const conversations = path.match(
+        /^\/agent\/conversations(?:\/([^/]+))?\/?$/,
+      );
+      if (conversations) {
+        if (method !== "GET") return methodNot(path);
+        try {
+          const id = conversations[1];
+          const found =
+            id === undefined
+              ? await service.conversations()
+              : await service.conversation(decodeURIComponent(id));
+          return json(found, 200, corsH(req));
+        } catch (err) {
+          if (err instanceof URIError) return notFound();
+          if (err instanceof AgentError) return agentFailure(corsH(req), err)!;
+          log(err);
+          return json(
+            {
+              error: {
+                code: "INTERNAL",
+                message: "unexpected failure loading conversations",
+                issues: [],
+              },
+            },
+            500,
+            corsH(req),
+          );
+        }
       }
 
       return notFound();
