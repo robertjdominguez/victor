@@ -6,7 +6,9 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   LoaderIcon,
+  RotateCcwIcon,
   SendIcon,
+  UserIcon,
 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   type AgentStep,
+  type PriorTurn,
   runAgent,
 } from "@/lib/agent-api";
 
@@ -65,68 +68,144 @@ type StepState = {
   isError: boolean;
 };
 
-type PanelStatus = "idle" | "streaming" | "completed" | "failed";
+/** The raw wire step, kept per turn so the next request can ship it back. */
+type RawStep = Extract<AgentStep, { kind: "tool" } | { kind: "answer" }>;
+
+type TurnStatus = "pending" | "running" | "completed" | "failed";
+
+/**
+ * One turn of the conversation. The panel keeps them all, oldest
+ * first; each turn is self-contained (goal, steps, answer, status) so
+ * the rendering is uniform and the prior turns double as the
+ * `context` sent on the next request.
+ */
+type TurnState = {
+  key: string;
+  goal: string;
+  steps: StepState[];
+  rawSteps: RawStep[];
+  answer: string | null;
+  answerDraft: string;
+  status: TurnStatus;
+  failure: string | null;
+};
 
 export function AgentPanel({ open }: { open: boolean }) {
-  const [messages, setMessages] = React.useState<{ text: string }[]>([]);
-  const [steps, setSteps] = React.useState<StepState[]>([]);
-  const [answer, setAnswer] = React.useState<string | null>(null);
-  const [answerDraft, setAnswerDraft] = React.useState<string>("");
-  const [status, setStatus] = React.useState<PanelStatus>("idle");
-  const [failure, setFailure] = React.useState<string | null>(null);
+  const [turns, setTurns] = React.useState<TurnState[]>([]);
   const [draft, setDraft] = React.useState("");
 
-  const busy = status === "streaming";
-  const anyFailed = steps.some((s) => s.isError);
-  const doneCount = steps.filter((s) => !s.isError).length;
-  const summaryFailed = (status === "failed" || anyFailed) && !busy;
+  const busy =
+    turns.length > 0 &&
+    (turns[turns.length - 1].status === "pending" ||
+      turns[turns.length - 1].status === "running");
+  const hasAny = turns.length > 0;
+
+  const patch = (key: string, fn: (t: TurnState) => TurnState) =>
+    setTurns((prev) =>
+      prev.map((t) => (t.key === key ? fn(t) : t)),
+    );
 
   async function send() {
     const text = draft.trim();
     if (text === "" || busy) return;
-    setMessages((m) => [...m, { text }]);
-    setSteps([]);
-    setAnswer(null);
-    setAnswerDraft("");
-    setFailure(null);
-    setStatus("streaming");
-    let key = 0;
+    setDraft("");
+
+    const key = `t${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const newTurn: TurnState = {
+      key,
+      goal: text,
+      steps: [],
+      rawSteps: [],
+      answer: null,
+      answerDraft: "",
+      status: "pending",
+      failure: null,
+    };
+    setTurns((prev) => [...prev, newTurn]);
+
+    // The prior conversation, oldest first — the full runs the panel
+    // already has, including their tool steps, so the model sees its
+    // own past reasoning, not just its past answers.
+    const context: PriorTurn[] = turns
+      .filter((t) => t.status === "completed" && t.answer?.trim() !== "")
+      .map((t) => ({
+        goal: t.goal,
+        steps: t.rawSteps as AgentStep[],
+        ...(t.answer !== null ? { answer: t.answer } : {}),
+      }));
+
+    let stepIdx = 0;
     try {
       await runAgent(
         text,
         (step) => {
-          if (step.kind === "tool") {
-            const line: StepState = {
-              key: `s${key++}`,
-              title: stepTitle(step),
-              isError: step.isError,
-            };
-            setSteps((prev) => [...prev, line]);
-          } else if (step.kind === "answer_delta") {
-            setAnswerDraft((prev) => prev + step.text);
-          } else if (step.kind === "answer") {
-            setAnswer(step.summary);
-            setAnswerDraft("");
-          }
+          const keep: RawStep | null =
+            step.kind === "tool" || step.kind === "answer" ? step : null;
+          patch(key, (t) => ({
+            ...t,
+            status: "running",
+            steps:
+              step.kind === "tool"
+                ? [
+                    ...t.steps,
+                    {
+                      key: `s${stepIdx++}`,
+                      title: stepTitle(step),
+                      isError: step.isError,
+                    },
+                  ]
+                : t.steps,
+            rawSteps: keep ? [...t.rawSteps, keep] : t.rawSteps,
+            answerDraft:
+              step.kind === "answer_delta"
+                ? t.answerDraft + step.text
+                : t.answerDraft,
+            answer: step.kind === "answer" ? step.summary : t.answer,
+          }));
         },
         (done) => {
-          if (done.status === "completed") setStatus("completed");
-          else {
-            setFailure(done.failure?.message ?? `run ended: ${done.status}`);
-            setStatus("failed");
+          const hasAnswer = done.run?.answer && done.run.answer.trim() !== "";
+          if (done.status === "completed") {
+            if (!hasAnswer) {
+              // completed but the model returned an empty answer —
+              // treat it as a failed turn so the user sees a hint,
+              // and do not let it poison the next turn's context.
+              patch(key, (t) => ({
+                ...t,
+                status: "failed",
+                failure:
+                  "The model returned an empty answer. Please try again.",
+              }));
+            } else {
+              patch(key, (t) => ({
+                ...t,
+                status: "completed",
+                answerDraft: "",
+              }));
+            }
+          } else {
+            patch(key, (t) => ({
+              ...t,
+              status: "failed",
+              failure: done.failure?.message ?? `run ended: ${done.status}`,
+            }));
           }
         },
+        context,
       );
     } catch (cause) {
-      setFailure(
-        cause instanceof Error ? cause.message : "could not reach the agent API",
-      );
-      setStatus("failed");
+      patch(key, (t) => ({
+        ...t,
+        status: "failed",
+        failure: cause instanceof Error ? cause.message : "could not reach the agent API",
+      }));
     }
   }
 
-  const showTrace = steps.length > 0;
-  const summaryStatus = summaryFailed ? "error" : busy ? "running" : undefined;
+  function reset() {
+    if (busy) return;
+    setTurns([]);
+  }
 
   return (
     <aside
@@ -139,6 +218,20 @@ export function AgentPanel({ open }: { open: boolean }) {
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
           <BotIcon className="size-4 text-muted-foreground" />
           <span className="text-sm font-semibold">Assistant</span>
+          {hasAny && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="New conversation"
+              disabled={busy}
+              onClick={reset}
+              className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcwIcon className="size-3" />
+              New
+            </Button>
+          )}
           <span className="ml-auto text-xs text-muted-foreground">
             {busy ? "working" : "ready"}
           </span>
@@ -146,84 +239,18 @@ export function AgentPanel({ open }: { open: boolean }) {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-3 p-3">
-          {messages.map((message, i) => (
-              <div
-                key={i}
-                className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-end max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
-              >
-                <Markdown body={message.text} className="notes-md-sm text-primary-foreground" />
-              </div>
+            {turns.map((turn) => (
+              <Turn
+                key={turn.key}
+                turn={turn}
+                isBusy={busy && turn.key === turns[turns.length - 1].key}
+              />
             ))}
 
-            {busy && !showTrace && (
-              <Skeleton className="h-4 w-32 self-start" />
-            )}
-
-            {showTrace && (
-              <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start">
-                <TraceCollapsible defaultOpen={showTrace}>
-                  <TraceCollapsibleTrigger>
-                    <TraceLine status={summaryStatus}>
-                      <TraceIcon>
-                        {summaryStatus === "running" ? (
-                          <LoaderIcon className="animate-spin" />
-                        ) : summaryStatus === "error" ? (
-                          <CircleAlertIcon />
-                        ) : (
-                          <CircleCheckIcon />
-                        )}
-                      </TraceIcon>
-                      <TraceTitle>
-                        {summaryStatus === "running"
-                          ? "Working…"
-                          : summaryStatus === "error"
-                            ? "Run failed"
-                            : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
-                      </TraceTitle>
-                    </TraceLine>
-                  </TraceCollapsibleTrigger>
-                  <TraceCollapsibleContent>
-                    <Trace>
-                      {steps.map((step) => (
-                        <TraceLine
-                          key={step.key}
-                          status={step.isError ? "error" : undefined}
-                          className="animate-in fade-in slide-in-from-left-2 duration-200"
-                        >
-                          <TraceIcon>
-                            {step.isError ? (
-                              <CircleAlertIcon />
-                            ) : (
-                              <CircleCheckIcon />
-                            )}
-                          </TraceIcon>
-                          <TraceTitle>{step.title}</TraceTitle>
-                        </TraceLine>
-                      ))}
-                    </Trace>
-                  </TraceCollapsibleContent>
-                </TraceCollapsible>
-              </Trace>
-            )}
-
-            {status === "failed" && failure && (
-              <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {failure}
-              </div>
-            )}
-
-            {(answer || answerDraft) && (
-              <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-                <Markdown body={answer ?? answerDraft} className="notes-md-sm" />
-                {answerDraft !== "" && !answer && (
-                  <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
-                )}
-              </div>
-            )}
-
-            {messages.length === 0 && !showTrace && (
+            {!hasAny && (
               <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                Ask a question to run the agent.
+                Ask a question to run the agent. Each turn is saved so the
+                next one can build on it.
               </div>
             )}
           </div>
@@ -252,5 +279,114 @@ export function AgentPanel({ open }: { open: boolean }) {
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * One conversation turn, rendered in order. Older turns are collapsed
+ * by default (their steps are not interesting once the answer is in);
+ * the newest turn renders its trace open when it has steps.
+ */
+function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
+  const summaryStatus =
+    turn.status === "failed"
+      ? "error"
+      : isBusy && turn.status === "running"
+        ? "running"
+        : undefined;
+  const doneCount = turn.steps.filter((s) => !s.isError).length;
+  const hasTrace = turn.steps.length > 0;
+  const showAnswer = turn.answer !== null || turn.answerDraft !== "";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <UserIcon className="size-3.5" />
+        </span>
+        <div className="max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
+          <Markdown
+            body={turn.goal}
+            className="notes-md-sm text-primary-foreground"
+          />
+        </div>
+      </div>
+
+      {isBusy && !hasTrace && (
+        <span className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start">
+          <Skeleton className="h-4 w-32" />
+        </span>
+      )}
+
+      {hasTrace && (
+        <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start w-full">
+          <TraceCollapsible defaultOpen={isBusy}>
+            <TraceCollapsibleTrigger>
+              <TraceLine status={summaryStatus}>
+                <TraceIcon>
+                  {summaryStatus === "running" ? (
+                    <LoaderIcon className="animate-spin" />
+                  ) : summaryStatus === "error" ? (
+                    <CircleAlertIcon />
+                  ) : (
+                    <CircleCheckIcon />
+                  )}
+                </TraceIcon>
+                <TraceTitle>
+                  {summaryStatus === "running"
+                    ? "Working…"
+                    : summaryStatus === "error"
+                      ? "Run failed"
+                      : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
+                </TraceTitle>
+              </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>
+              <Trace>
+                {turn.steps.map((step) => (
+                  <TraceLine
+                    key={step.key}
+                    status={step.isError ? "error" : undefined}
+                    className="animate-in fade-in slide-in-from-left-2 duration-200"
+                  >
+                    <TraceIcon>
+                      {step.isError ? (
+                        <CircleAlertIcon />
+                      ) : (
+                        <CircleCheckIcon />
+                      )}
+                    </TraceIcon>
+                    <TraceTitle>{step.title}</TraceTitle>
+                  </TraceLine>
+                ))}
+              </Trace>
+            </TraceCollapsibleContent>
+          </TraceCollapsible>
+        </Trace>
+      )}
+
+      {turn.status === "failed" && turn.failure && (
+        <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {turn.failure}
+        </div>
+      )}
+
+      {showAnswer && (
+        <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <BotIcon className="size-3.5" />
+          </span>
+          <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
+            <Markdown
+              body={turn.answer ?? turn.answerDraft}
+              className="notes-md-sm"
+            />
+            {turn.answer === null && turn.answerDraft !== "" && (
+              <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

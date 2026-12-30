@@ -147,7 +147,18 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       const runId = crypto.randomUUID();
       const goal = input.goal;
       const steps = [] as unknown[];
-      const ctx: unknown[] = [{ goal }];
+      // Seed the context with the prior conversation (if any) so the
+      // model sees its own past turns, then the current goal.
+      const prior = (input.context ?? []).flatMap((t) => {
+        const stepsForCtx = (t.steps as Array<{ kind: string }>).filter(
+          (s) => s.kind !== "answer_delta",
+        );
+        const out: unknown[] = [{ goal: t.goal }];
+        out.push(...stepsForCtx);
+        if (t.answer) out.push({ kind: "answer", summary: t.answer });
+        return out;
+      });
+      const ctx: unknown[] = [...prior, { goal }];
 
       // The harness loop: ask, do, hand back.
       for (let i = 0; i < max; i++) {

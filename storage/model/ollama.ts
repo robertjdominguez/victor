@@ -79,17 +79,22 @@ export function createOllamaModelClient(
   }[] {
     const out: { role: string; content: string }[] = [];
     const ctx = o.context ?? [];
-    const goal = (ctx[0] as { goal?: string } | undefined)?.goal ?? "";
-    if (goal) out.push({ role: "user", content: goal });
-    for (let i = 1; i < ctx.length; i++) {
+    for (let i = 0; i < ctx.length; i++) {
       const step = ctx[i] as {
-        kind: string;
+        goal?: string;
+        kind?: string;
         tool?: { name: string };
         args?: Record<string, unknown>;
         result?: unknown;
         isError?: boolean;
         summary?: string;
       };
+      // A bare { goal } entry is a new user turn: the current goal or a
+      // prior turn's goal. Hand it back as a user message.
+      if (typeof step.goal === "string" && !step.kind) {
+        if (step.goal) out.push({ role: "user", content: step.goal });
+        continue;
+      }
       if (step.kind === "tool") {
         const label = step.isError ? "ERROR" : "RESULT";
         out.push({
@@ -102,8 +107,7 @@ export function createOllamaModelClient(
             `Otherwise, use another tool to continue.`,
         });
       } else if (step.kind === "answer" && step.summary) {
-        // Only appears in replay of a previous run; defensively include it.
-        out.push({ role: "user", content: `(previous answer) ${step.summary}` });
+        out.push({ role: "assistant", content: step.summary });
       }
     }
     return out;
@@ -249,6 +253,11 @@ export function createOllamaModelClient(
         return { kind: "answer" as const, text: full };
       };
 
+      // Ollama's NDJSON body is finite; read() returns { done: true }
+      // when the stream is finished. The outer `for(;;)` must break when
+      // we have seen the final frame (done: true on a pure-answer, or a
+      // tool_call message). `sawFinal` is the flag for "we have the last
+      // Ollama frame"; `toolCall` distinguishes tool vs answer.
       try {
         for (;;) {
           const { done, value } = await reader.read();
@@ -274,12 +283,6 @@ export function createOllamaModelClient(
                 rawArgs:
                   typeof raw === "string" ? raw : raw === undefined ? undefined : (raw as Record<string, unknown>),
               };
-              // tool calls are not chunked; stop reading the rest.
-              try {
-                await reader.cancel();
-              } catch {
-                /* ignore */
-              }
               sawFinal = true;
               break;
             }
@@ -289,11 +292,10 @@ export function createOllamaModelClient(
               onDelta(piece);
             }
             if (chunk.done === true) {
-              // the last frame of a pure-answer stream
               sawFinal = true;
             }
           }
-          if (sawFinal && toolCall) break;
+          if (sawFinal) break;
         }
       } finally {
         try {

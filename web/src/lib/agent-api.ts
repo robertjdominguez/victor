@@ -66,11 +66,22 @@ const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"
 ).replace(/\/+$/, "");
 
+/** A single prior turn, as the client's view of the wire shape. */
+export interface PriorTurn {
+  goal: string;
+  steps: AgentStep[];
+  answer?: string;
+}
+
 /**
  * Run a goal against the agent and consume the stream.
  *
  *   onStep(step)   — called as each step lands (tool calls, then answer)
  *   onDone(...)    — called once, on the terminal event
+ *
+ * `context` (optional) carries the prior conversation, oldest first. The
+ * harness seeds its model context with it before the current goal, so a
+ * new run is a continuation rather than a fresh start.
  *
  * Returns a promise that resolves on `done` and rejects on transport
  * failure or a well-formed failure before the stream closes.
@@ -79,13 +90,17 @@ export async function runAgent(
   goal: string,
   onStep: (step: AgentStep) => void,
   onDone: (done: { status: AgentRunStatus; run?: AgentRun; failure?: AgentFailure }) => void,
+  context?: PriorTurn[],
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch(`${API_URL}/agent/stream`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ goal }),
+      body: JSON.stringify({
+        goal,
+        ...(context && context.length > 0 ? { context } : {}),
+      }),
       cache: "no-store",
     });
   } catch (cause) {

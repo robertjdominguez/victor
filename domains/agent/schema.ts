@@ -88,6 +88,21 @@ export const RunSchema = z.object({
   model: z.string().optional(),
   /** the harness's bound; default: 8 */
   maxSteps: z.int().positive().max(64).optional(),
+  /**
+   * A previous conversation, oldest first, as the harness's own
+   * transcript. When present, the harness seeds its context with the
+   * full history before the current goal — the model sees its prior
+   * answers and tool calls, not just the current ask.
+   */
+  context: z
+    .array(
+      z.object({
+        goal: z.string().trim().min(1),
+        steps: z.array(AgentStepSchema),
+        answer: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 export type RunInput = z.infer<typeof RunSchema>;
