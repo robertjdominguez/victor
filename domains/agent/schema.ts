@@ -8,8 +8,11 @@ import { z } from "zod";
  * An AgentRun is what the domain calls a finished run of the harness:
  * a goal the user gave, the model's transcript (the decisions the model
  * made, and the results of what they did), and a terminal status. Steps
- * are one of: `tool` (the model asked for a tool and it ran) or
- * `answer` (the model said done, with its summary).
+ * are one of: `tool` (the model asked for a tool and it ran),
+ * `answer` (the model said done, with its summary), or
+ * `answer_delta` (a partial chunk of that answer, only present while a
+ * run is being streamed — the transcript persists only the final
+ * `answer` step).
  */
 
 /**
@@ -43,6 +46,10 @@ export const AgentStepSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("answer"),
     summary: z.string(),
+  }),
+  z.object({
+    kind: z.literal("answer_delta"),
+    text: z.string(),
   }),
 ]);
 

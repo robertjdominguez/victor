@@ -1,6 +1,7 @@
 import {
   AgentRunSchema,
   type AgentRun,
+  type AgentStep,
   type AgentTool,
   RunSchema,
   type RunInput,
@@ -8,6 +9,7 @@ import {
 import {
   AgentStorage,
   type ModelClient,
+  type ModelClientOptions,
   type ModelCompletion,
 } from "./storage.ts";
 
@@ -151,17 +153,47 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       for (let i = 0; i < max; i++) {
         let completion: ModelCompletion;
         try {
-          completion = await model.complete({
-            model: input.model,
-            tools: [...toolMap.values()].map(
-              ({ name, description, inputSchema }) => ({
-                name,
-                description,
-                inputSchema,
-              }),
-            ),
-            context: ctx,
-          });
+          // Prefer the streaming variant when one is available so the
+          // answer lands token-by-token in the UI; fall back to the
+          // one-shot face if the adapter does not implement it.
+          const m = model as unknown as {
+            completeStream?: (
+              opts: ModelClientOptions,
+              onDelta: (text: string) => void,
+            ) => Promise<ModelCompletion>;
+          };
+          if (typeof m.completeStream === "function") {
+            completion = await m.completeStream(
+              {
+                model: input.model,
+                tools: [...toolMap.values()].map(
+                  ({ name, description, inputSchema }) => ({
+                    name,
+                    description,
+                    inputSchema,
+                  }),
+                ),
+                context: ctx,
+              },
+              (text) => {
+                // Forward the chunk as its own step; the harness does
+                // not decide what a delta means, just that it happened.
+                onStep?.({ kind: "answer_delta", text });
+              },
+            );
+          } else {
+            completion = await model.complete({
+              model: input.model,
+              tools: [...toolMap.values()].map(
+                ({ name, description, inputSchema }) => ({
+                  name,
+                  description,
+                  inputSchema,
+                }),
+              ),
+              context: ctx,
+            });
+          }
         } catch (cause) {
           const err = AgentError.modelFailure(cause);
           const run = {
@@ -176,6 +208,13 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
           throw err;
         }
 
+        // Deltas are transport-only. The persisted transcript carries
+        // only the final `answer` step (and any tool steps), not the
+        // chunks that produced it.
+        const stepsForRun = steps.filter(
+          (s) => (s as { kind: string }).kind !== "answer_delta",
+        );
+
         if (completion.kind === "answer") {
           const step = { kind: "answer" as const, summary: completion.text };
           steps.push(step);
@@ -184,7 +223,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
           const run = {
             goal,
             status: "completed" as const,
-            steps,
+            steps: stepsForRun,
             answer: completion.text,
             startedAt: startedAt.toISOString(),
             finishedAt: clock().toISOString(),
@@ -236,7 +275,9 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       const run = {
         goal,
         status: "max-steps" as const,
-        steps,
+        steps: steps.filter(
+          (s) => (s as { kind: string }).kind !== "answer_delta",
+        ),
         startedAt: startedAt.toISOString(),
         finishedAt: clock().toISOString(),
       };

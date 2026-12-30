@@ -48,6 +48,18 @@ export interface ModelClientOptions {
 /** A completion, or a technical failure the domain maps to its own. */
 export interface ModelClient {
   complete(options: ModelClientOptions): Promise<ModelCompletion>;
+  /**
+   * Stream an answer token-by-token. `onDelta` is invoked for each
+   * content chunk as it arrives; the returned Promise resolves to the
+   * full `ModelCompletion` once the stream ends. Adapters that do not
+   * support token streaming may fall back to `complete` internally.
+   * The harness does not name a provider; the provider names itself in
+   * the adapter.
+   */
+  completeStream(
+    options: ModelClientOptions,
+    onDelta: (text: string) => void,
+  ): Promise<ModelCompletion>;
 }
 
 export interface AgentStorage {

@@ -27,7 +27,17 @@ export interface AnswerStep {
   summary: string;
 }
 
-export type AgentStep = ToolStep | AnswerStep;
+/**
+ * A partial chunk of the final answer. Only present while a run is
+ * being streamed — the UI accumulates these into a draft until the
+ * terminal `answer` step arrives.
+ */
+export interface AnswerDeltaStep {
+  kind: "answer_delta";
+  text: string;
+}
+
+export type AgentStep = ToolStep | AnswerStep | AnswerDeltaStep;
 
 export type AgentRunStatus = "completed" | "failed" | "max-steps";
 

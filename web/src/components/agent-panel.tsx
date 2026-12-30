@@ -71,6 +71,7 @@ export function AgentPanel({ open }: { open: boolean }) {
   const [messages, setMessages] = React.useState<{ text: string }[]>([]);
   const [steps, setSteps] = React.useState<StepState[]>([]);
   const [answer, setAnswer] = React.useState<string | null>(null);
+  const [answerDraft, setAnswerDraft] = React.useState<string>("");
   const [status, setStatus] = React.useState<PanelStatus>("idle");
   const [failure, setFailure] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState("");
@@ -86,6 +87,7 @@ export function AgentPanel({ open }: { open: boolean }) {
     setMessages((m) => [...m, { text }]);
     setSteps([]);
     setAnswer(null);
+    setAnswerDraft("");
     setFailure(null);
     setStatus("streaming");
     let key = 0;
@@ -100,8 +102,11 @@ export function AgentPanel({ open }: { open: boolean }) {
               isError: step.isError,
             };
             setSteps((prev) => [...prev, line]);
+          } else if (step.kind === "answer_delta") {
+            setAnswerDraft((prev) => prev + step.text);
           } else if (step.kind === "answer") {
             setAnswer(step.summary);
+            setAnswerDraft("");
           }
         },
         (done) => {
@@ -207,9 +212,12 @@ export function AgentPanel({ open }: { open: boolean }) {
               </div>
             )}
 
-            {answer && (
+            {(answer || answerDraft) && (
               <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-                <Markdown body={answer} className="notes-md-sm" />
+                <Markdown body={answer ?? answerDraft} className="notes-md-sm" />
+                {answerDraft !== "" && !answer && (
+                  <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
+                )}
               </div>
             )}
 

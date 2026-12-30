@@ -30,6 +30,10 @@ import type { HttpRoutes } from "./http-routes.ts";
  *   data: {"kind":"tool","tool":"notes_create","args":{...},"result":{...},"isError":false}
  *
  *   event: step
+ *   data: {"kind":"answer_delta","text":"..."}
+ *   (repeated, zero or more times, only when the model streams)
+ *
+ *   event: step
  *   data: {"kind":"answer","summary":"..."}
  *
  *   event: done
