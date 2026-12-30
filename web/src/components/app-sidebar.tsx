@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NotebookPen, House } from "lucide-react";
+import { Folder, House, NotebookPen } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
+import { domains } from "@/domains";
 
-const nav = [
+const nav: typeof domains = [
   { title: "Home", href: "/", icon: House },
   { title: "Notes", href: "/notes", icon: NotebookPen },
+  ...domains,
 ];
 
 export function AppSidebar() {
@@ -26,6 +28,7 @@ export function AppSidebar() {
                   item.href === "/"
                     ? pathname === "/"
                     : pathname.startsWith(item.href);
+                const Icon = item.icon ?? Folder;
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton asChild isActive={active}>
@@ -33,7 +36,7 @@ export function AppSidebar() {
                         href={item.href}
                         onClick={() => setOpenMobile(false)}
                       >
-                        <item.icon />
+                        <Icon />
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
