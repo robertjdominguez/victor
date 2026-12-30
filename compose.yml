@@ -23,7 +23,11 @@ services:
   # The composition root: the same domains, over HTTP and MCP. Postgres is
   # its database; the web ui (below) talks to it from the browser.
   server:
-    build: ./server
+    build:
+      # Flat bun workspace: the install only resolves @victor/* from the repo
+      # root, so the context is the root (not ./server) with this Dockerfile.
+      context: .
+      dockerfile: server/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,13 +37,20 @@ services:
       PORT: 3000
       # Let the browser (talking to the web UI) cross to the api.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001}
+      # The agent domain: no AGENT_MODEL, no agent. Ollama runs outside
+      # compose, so the default is the docker host, not localhost (which
+      # would be this container).
+      AGENT_MODEL: ${AGENT_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
       - ${DEV_PORT:-3000}:3000
 
-  # The web ui (Next.js). The api calls are client-side, so the URL the
-  # browser uses is baked in at build time (NEXT_PUBLIC_API_URL), not a
-  # runtime env: from the browser's point of view the api is on its own
-  # machine, localhost. The server above allows that origin via CORS.
+  # The web ui (Next.js). It reaches the api from two places: the browser,
+  # at a URL baked in at build time (NEXT_PUBLIC_API_URL, allowed by CORS
+  # above), and the layout's server render, from inside this container, at
+  # API_URL on the compose network.
   web:
     build:
       context: ./web
@@ -51,6 +62,7 @@ services:
       - server
     environment:
       NODE_ENV: production
+      API_URL: http://server:3000
     ports:
       - ${DEV_UI_PORT:-3001}:3001
 

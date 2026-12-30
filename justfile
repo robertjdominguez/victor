@@ -54,3 +54,7 @@ prettier:
 # Check formatting
 prettier-check:
     bunx --bun prettier --check .
+
+# Build and run the production stack
+up:
+    docker compose up -d --build
