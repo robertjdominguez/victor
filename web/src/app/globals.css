@@ -139,6 +139,11 @@
   line-height: 1.65;
   font-size: 1rem;
 }
+.notes-md *,
+.notes-md *::before,
+.notes-md *::after {
+  border-color: var(--border);
+}
 .notes-md h1,
 .notes-md h2,
 .notes-md h3,
@@ -264,4 +269,59 @@
 }
 .notes-md .hljs-deletion {
   background: color-mix(in oklab, var(--destructive), transparent 80%);
+}
+
+/* Agent panel chat bubbles: inherit the panel's text-sm size instead of
+   .notes-md's 1rem, and drop the wider line-height so the bubbles stay
+   compact. */
+.notes-md.notes-md-sm {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.notes-md-sm h1 {
+  font-size: 1.25em;
+  margin: 0.75em 0 0.35em;
+}
+.notes-md-sm h2 {
+  font-size: 1.15em;
+  margin: 0.75em 0 0.35em;
+}
+.notes-md-sm h3,
+.notes-md-sm h4 {
+  font-size: 1.05em;
+  margin: 0.6em 0 0.3em;
+}
+.notes-md-sm p,
+.notes-md-sm ul,
+.notes-md-sm ol,
+.notes-md-sm pre,
+.notes-md-sm table,
+.notes-md-sm blockquote {
+  margin: 0.5em 0;
+}
+.notes-md-sm p:first-child,
+.notes-md-sm ul:first-child,
+.notes-md-sm ol:first-child,
+.notes-md-sm pre:first-child,
+.notes-md-sm table:first-child,
+.notes-md-sm blockquote:first-child {
+  margin-top: 0;
+}
+.notes-md-sm p:last-child,
+.notes-md-sm ul:last-child,
+.notes-md-sm ol:last-child,
+.notes-md-sm pre:last-child,
+.notes-md-sm table:last-child,
+.notes-md-sm blockquote:last-child {
+  margin-bottom: 0;
+}
+.notes-md-sm code {
+  font-size: 0.9em;
+}
+.notes-md-sm pre {
+  padding: 0.5em 0.75em;
+}
+.notes-md-sm pre code {
+  font-size: 0.85em;
 }

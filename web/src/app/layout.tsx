@@ -3,10 +3,9 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { NotesStoreProvider } from "@/hooks/notes-store";
-import { AppSidebar } from "@/components/app-sidebar";
-import { AppHeader } from "@/components/app-header";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { PageTransitionShell } from "@/components/page-transition";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { AppShell } from "@/components/app-shell";
 import { notesApi } from "@/lib/notes-api";
 import "./globals.css";
 
@@ -53,13 +52,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <NotesStoreProvider initial={initial}>
             <SidebarProvider>
-              <div className="flex min-h-dvh w-full">
-                <AppSidebar />
-                <SidebarInset className="flex min-w-0 flex-1 flex-col">
-                  <AppHeader />
-                  <PageTransitionShell>{children}</PageTransitionShell>
-                </SidebarInset>
-              </div>
+              <AppShell>
+                <PageTransitionShell>{children}</PageTransitionShell>
+              </AppShell>
             </SidebarProvider>
             <Toaster richColors position="top-center" />
           </NotesStoreProvider>

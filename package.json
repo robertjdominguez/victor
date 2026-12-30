@@ -8,7 +8,8 @@
     "web"
   ],
   "devDependencies": {
-    "prettier": "3"
+    "prettier": "3",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.3",

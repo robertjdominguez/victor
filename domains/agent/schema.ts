@@ -8,8 +8,11 @@ import { z } from "zod";
  * An AgentRun is what the domain calls a finished run of the harness:
  * a goal the user gave, the model's transcript (the decisions the model
  * made, and the results of what they did), and a terminal status. Steps
- * are one of: `tool` (the model asked for a tool and it ran) or
- * `answer` (the model said done, with its summary).
+ * are one of: `tool` (the model asked for a tool and it ran),
+ * `answer` (the model said done, with its summary), or
+ * `answer_delta` (a partial chunk of that answer, only present while a
+ * run is being streamed — the transcript persists only the final
+ * `answer` step).
  */
 
 /**
@@ -43,6 +46,10 @@ export const AgentStepSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("answer"),
     summary: z.string(),
+  }),
+  z.object({
+    kind: z.literal("answer_delta"),
+    text: z.string(),
   }),
 ]);
 
@@ -81,6 +88,21 @@ export const RunSchema = z.object({
   model: z.string().optional(),
   /** the harness's bound; default: 8 */
   maxSteps: z.int().positive().max(64).optional(),
+  /**
+   * A previous conversation, oldest first, as the harness's own
+   * transcript. When present, the harness seeds its context with the
+   * full history before the current goal — the model sees its prior
+   * answers and tool calls, not just the current ask.
+   */
+  context: z
+    .array(
+      z.object({
+        goal: z.string().trim().min(1),
+        steps: z.array(AgentStepSchema),
+        answer: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 export type RunInput = z.infer<typeof RunSchema>;

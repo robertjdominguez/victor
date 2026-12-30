@@ -24,10 +24,19 @@ import type { HttpRoutes } from "./http-routes.ts";
  *   POST /agent         — run the harness, return the finished run (JSON)
  *   POST /agent/stream  — run the harness, emit each step as an SSE event
  *
+ * Both accept an optional `context` field: an array of prior turns
+ * (each { goal, steps, answer? }) the harness will seed its model
+ * context with, so the run continues a thread rather than starting a
+ * new one.
+ *
  * SSE event format:
  *
  *   event: step
  *   data: {"kind":"tool","tool":"notes_create","args":{...},"result":{...},"isError":false}
+ *
+ *   event: step
+ *   data: {"kind":"answer_delta","text":"..."}
+ *   (repeated, zero or more times, only when the model streams)
  *
  *   event: step
  *   data: {"kind":"answer","summary":"..."}
