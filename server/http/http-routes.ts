@@ -15,6 +15,11 @@ export interface HttpRoutes {
    * the domain's path contract.
    */
   matches(url: URL): boolean;
+  /**
+   * Seconds a request may go without traffic before the server drops it;
+   * 0 = never. Absent, the server's own default applies.
+   */
+  readonly idleTimeout?: number;
   /** translate a matched request into a Response */
   handle(req: Request, url: URL): Promise<Response>;
 }

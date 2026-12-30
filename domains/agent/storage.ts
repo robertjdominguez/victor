@@ -1,4 +1,4 @@
-import type { AgentTool } from "./schema.ts";
+import type { AgentRun, AgentTool } from "./schema.ts";
 
 /**
  * The outward seams of the agent domain. The domain owns the ports;
@@ -62,10 +62,18 @@ export interface ModelClient {
   ): Promise<ModelCompletion>;
 }
 
+/** A run and the id it is stored under. */
+export interface StoredRun {
+  runId: string;
+  run: AgentRun;
+}
+
 export interface AgentStorage {
   /** persist the run's transcript under runId; called for each step and on finish */
   append(runId: string, run: unknown): Promise<void>;
   get(runId: string): Promise<unknown | null>;
+  /** every stored run, oldest first (by startedAt) */
+  list(): Promise<StoredRun[]>;
   /** the harness's retention choice: bound how many runs to keep */
   prune(keep: number): Promise<void>;
 }

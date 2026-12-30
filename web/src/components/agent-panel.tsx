@@ -5,6 +5,7 @@ import {
   BotIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  HistoryIcon,
   LoaderIcon,
   MousePointerClickIcon,
   RotateCcwIcon,
@@ -27,10 +28,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 import {
+  type AgentRun,
   type AgentStep,
+  type ConversationSummary,
   type PriorTurn,
+  getConversation,
+  listConversations,
   runAgent,
 } from "@/lib/agent-api";
+import { describeError } from "@/lib/describe-error";
+import { useNotesStore } from "@/hooks/notes-store";
 
 /**
  * Derive a human-readable title for a tool step from the wire shape
@@ -73,30 +80,113 @@ type StepState = {
 /** The raw wire step, kept per turn so the next request can ship it back. */
 type RawStep = Extract<AgentStep, { kind: "tool" } | { kind: "answer" }>;
 
+/** A stretch of a turn: something the agent said, or tools it ran. */
+type Block =
+  | { key: string; kind: "text"; text: string }
+  | { key: string; kind: "tools"; steps: StepState[] };
+
+/**
+ * Add a step to the turn's blocks, in the order things happened: the
+ * model may speak before it reaches for a tool, and what is already on
+ * screen must not move when it does.
+ */
+function appendStep(blocks: Block[], step: AgentStep): Block[] {
+  const last = blocks.at(-1);
+
+  if (step.kind === "tool") {
+    // Whitespace before a tool call is not speech, and must not split
+    // one run of tools into two.
+    const blank = last?.kind === "text" && last.text.trim() === "";
+    const kept = blank ? blocks.slice(0, -1) : blocks;
+    const prev = kept.at(-1);
+    const steps = prev?.kind === "tools" ? prev.steps : [];
+    const next: StepState = {
+      key: `s${steps.length}`,
+      title: stepTitle(step),
+      isError: step.isError,
+    };
+    return prev?.kind === "tools"
+      ? [...kept.slice(0, -1), { ...prev, steps: [...steps, next] }]
+      : [...kept, { key: `tools${kept.length}`, kind: "tools", steps: [next] }];
+  }
+
+  // A delta extends the text being streamed; the answer replaces it whole.
+  const text =
+    step.kind === "answer"
+      ? step.summary
+      : (last?.kind === "text" ? last.text : "") + step.text;
+  return last?.kind === "text"
+    ? [...blocks.slice(0, -1), { ...last, text }]
+    : [...blocks, { key: `text${blocks.length}`, kind: "text", text }];
+}
+
 type TurnStatus = "pending" | "running" | "completed" | "failed";
 
 /**
  * One turn of the conversation. The panel keeps them all, oldest
- * first; each turn is self-contained (goal, steps, answer, status) so
+ * first; each turn is self-contained (goal, blocks, answer, status) so
  * the rendering is uniform and the prior turns double as the
  * `context` sent on the next request.
  */
 type TurnState = {
   key: string;
   goal: string;
-  steps: StepState[];
+  blocks: Block[];
   rawSteps: RawStep[];
   answer: string | null;
-  answerDraft: string;
   status: TurnStatus;
   failure: string | null;
 };
+
+const EMPTY_ANSWER = "The model returned an empty answer. Please try again.";
+
+/** A stored run, as the turn the panel would have shown when it ended. */
+function turnFromRun(run: AgentRun, key: string): TurnState {
+  const rawSteps = run.steps.filter(
+    (s): s is RawStep => s.kind !== "answer_delta",
+  );
+  const answered = run.status === "completed" && !!run.answer?.trim();
+  return {
+    key,
+    goal: run.goal,
+    blocks: rawSteps.reduce<Block[]>(appendStep, []),
+    rawSteps,
+    answer: answered ? (run.answer ?? null) : null,
+    status: answered ? "completed" : "failed",
+    failure: answered
+      ? null
+      : run.status === "completed"
+        ? EMPTY_ANSWER
+        : (run.answer ?? `run ended: ${run.status}`),
+  };
+}
+
+/**
+ * crypto.randomUUID exists only in secure contexts, and the ui is also
+ * dialed over plain http on a tailnet; getRandomValues works in both.
+ */
+function newConversationId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export function AgentPanel({ open }: { open: boolean }) {
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const [stickToBottom, setStickToBottom] = React.useState(true);
   const [turns, setTurns] = React.useState<TurnState[]>([]);
   const [draft, setDraft] = React.useState("");
+  const { refresh } = useNotesStore();
+  // null until the first message names the conversation
+  const [conversationId, setConversationId] = React.useState<string | null>(
+    null,
+  );
+  const [showHistory, setShowHistory] = React.useState(false);
+  // null while the list is loading
+  const [history, setHistory] = React.useState<ConversationSummary[] | null>(
+    null,
+  );
+  const [historyError, setHistoryError] = React.useState<string | null>(null);
+  const [loadingId, setLoadingId] = React.useState<string | null>(null);
 
   const busy =
     turns.length > 0 &&
@@ -124,7 +214,9 @@ export function AgentPanel({ open }: { open: boolean }) {
 
   async function send() {
     const text = draft.trim();
-    if (text === "" || busy) return;
+    if (text === "" || busy || showHistory) return;
+    const conversation = conversationId ?? newConversationId();
+    setConversationId(conversation);
     setDraft("");
     setStickToBottom(true);
 
@@ -132,10 +224,9 @@ export function AgentPanel({ open }: { open: boolean }) {
     const newTurn: TurnState = {
       key,
       goal: text,
-      steps: [],
+      blocks: [],
       rawSteps: [],
       answer: null,
-      answerDraft: "",
       status: "pending",
       failure: null,
     };
@@ -152,7 +243,6 @@ export function AgentPanel({ open }: { open: boolean }) {
         ...(t.answer !== null ? { answer: t.answer } : {}),
       }));
 
-    let stepIdx = 0;
     try {
       await runAgent(
         text,
@@ -162,22 +252,8 @@ export function AgentPanel({ open }: { open: boolean }) {
           patch(key, (t) => ({
             ...t,
             status: "running",
-            steps:
-              step.kind === "tool"
-                ? [
-                    ...t.steps,
-                    {
-                      key: `s${stepIdx++}`,
-                      title: stepTitle(step),
-                      isError: step.isError,
-                    },
-                  ]
-                : t.steps,
+            blocks: appendStep(t.blocks, step),
             rawSteps: keep ? [...t.rawSteps, keep] : t.rawSteps,
-            answerDraft:
-              step.kind === "answer_delta"
-                ? t.answerDraft + step.text
-                : t.answerDraft,
             answer: step.kind === "answer" ? step.summary : t.answer,
           }));
         },
@@ -191,14 +267,12 @@ export function AgentPanel({ open }: { open: boolean }) {
               patch(key, (t) => ({
                 ...t,
                 status: "failed",
-                failure:
-                  "The model returned an empty answer. Please try again.",
+                failure: EMPTY_ANSWER,
               }));
             } else {
               patch(key, (t) => ({
                 ...t,
                 status: "completed",
-                answerDraft: "",
               }));
             }
           } else {
@@ -210,6 +284,7 @@ export function AgentPanel({ open }: { open: boolean }) {
           }
         },
         context,
+        conversation,
       );
     } catch (cause) {
       patch(key, (t) => ({
@@ -220,13 +295,51 @@ export function AgentPanel({ open }: { open: boolean }) {
             ? cause.message
             : "could not reach the agent API",
       }));
+    } finally {
+      // Even a failed run may have changed notes before it stopped.
+      void refresh();
     }
   }
 
   function reset() {
-    if (busy) return;
+    if (busy || loadingId !== null) return;
     setTurns([]);
+    setConversationId(null);
+    setShowHistory(false);
     setStickToBottom(true);
+  }
+
+  async function toggleHistory() {
+    if (busy || loadingId !== null) return;
+    if (showHistory) {
+      setShowHistory(false);
+      return;
+    }
+    setShowHistory(true);
+    setHistory(null);
+    setHistoryError(null);
+    try {
+      setHistory(await listConversations());
+    } catch (err) {
+      setHistoryError(describeError(err));
+    }
+  }
+
+  async function openConversation(id: string) {
+    if (busy || loadingId !== null) return;
+    setLoadingId(id);
+    setHistoryError(null);
+    try {
+      const { runs } = await getConversation(id);
+      setTurns(runs.map((run, i) => turnFromRun(run, `${id}-${i}`)));
+      setConversationId(id);
+      setStickToBottom(true);
+      setShowHistory(false);
+    } catch (err) {
+      setHistoryError(describeError(err));
+    } finally {
+      setLoadingId(null);
+    }
   }
 
   return (
@@ -240,13 +353,24 @@ export function AgentPanel({ open }: { open: boolean }) {
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
           <BotIcon className="size-4 text-muted-foreground" />
           <span className="text-sm font-semibold">Assistant</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={showHistory}
+            disabled={busy || loadingId !== null}
+            onClick={() => void toggleHistory()}
+            className="ml-auto h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground"
+          >
+            <HistoryIcon className="size-3" /> History
+          </Button>
           {hasAny && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               aria-label="New conversation"
-              disabled={busy}
+              disabled={busy || loadingId !== null}
               onClick={reset}
               className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
@@ -260,17 +384,27 @@ export function AgentPanel({ open }: { open: boolean }) {
           onScroll={onScroll}
           className="min-h-0 flex-1 overflow-y-auto"
         >
-          <div className="flex flex-col gap-3 p-3">
-            {turns.map((turn) => (
-              <Turn
-                key={turn.key}
-                turn={turn}
-                isBusy={busy && turn.key === turns[turns.length - 1].key}
-              />
-            ))}
+          {showHistory ? (
+            <ConversationList
+              conversations={history}
+              error={historyError}
+              currentId={conversationId}
+              loadingId={loadingId}
+              onPick={(id) => void openConversation(id)}
+            />
+          ) : (
+            <div className="flex flex-col gap-3 p-3">
+              {turns.map((turn) => (
+                <Turn
+                  key={turn.key}
+                  turn={turn}
+                  isBusy={busy && turn.key === turns[turns.length - 1].key}
+                />
+              ))}
 
-            {!hasAny && <EmptyState onPick={(text) => setDraft(text)} />}
-          </div>
+              {!hasAny && <EmptyState onPick={(text) => setDraft(text)} />}
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background p-3">
@@ -281,14 +415,14 @@ export function AgentPanel({ open }: { open: boolean }) {
               if (e.key === "Enter") void send();
             }}
             placeholder="Ask a question…"
-            disabled={busy}
+            disabled={busy || showHistory}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           />
           <Button
             type="button"
             aria-label="Send"
             className="h-9 size-9"
-            disabled={busy}
+            disabled={busy || showHistory}
             onClick={() => void send()}
           >
             <SendIcon />
@@ -296,6 +430,55 @@ export function AgentPanel({ open }: { open: boolean }) {
         </div>
       </div>
     </aside>
+  );
+}
+
+/** Past conversations, latest first; picking one loads it into the panel. */
+function ConversationList({
+  conversations,
+  error,
+  currentId,
+  loadingId,
+  onPick,
+}: {
+  conversations: ConversationSummary[] | null;
+  error: string | null;
+  currentId: string | null;
+  loadingId: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 p-3">
+      {error && (
+        <p role="alert" className="px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {conversations === null && !error && (
+        <Skeleton className="h-12 w-full" />
+      )}
+      {conversations?.length === 0 && (
+        <p className="px-3 py-2 text-sm text-muted-foreground">
+          No past conversations yet.
+        </p>
+      )}
+      {conversations?.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-current={c.id === currentId ? "true" : undefined}
+          disabled={loadingId !== null}
+          onClick={() => onPick(c.id)}
+          className="flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left transition-colors hover:bg-accent disabled:opacity-50 aria-[current=true]:bg-accent"
+        >
+          <span className="w-full truncate text-sm">{c.title}</span>
+          <span className="text-xs text-muted-foreground">
+            {new Date(c.updatedAt).toLocaleString()} · {c.turns}{" "}
+            {c.turns === 1 ? "message" : "messages"}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -347,20 +530,13 @@ function EmptyState({ onPick }: { onPick: (text: string) => void }) {
 }
 
 /**
- * One conversation turn, rendered in order. Older turns are collapsed
- * by default (their steps are not interesting once the answer is in);
- * the newest turn renders its trace open when it has steps.
+ * One conversation turn: the user's message, then the agent's speech
+ * and tool traces in the order they happened.
  */
 function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
-  const summaryStatus =
-    turn.status === "failed"
-      ? "error"
-      : isBusy && turn.status === "running"
-        ? "running"
-        : undefined;
-  const doneCount = turn.steps.filter((s) => !s.isError).length;
-  const hasTrace = turn.steps.length > 0;
-  const showAnswer = turn.answer !== null || turn.answerDraft !== "";
+  const blocks = turn.blocks.filter(
+    (b) => b.kind === "tools" || b.text.trim() !== "",
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -376,81 +552,114 @@ function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
         </span>
       </div>
 
-      {isBusy && !hasTrace && (
+      {isBusy && blocks.length === 0 && (
         <span className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start">
           <Skeleton className="h-4 w-32" />
         </span>
       )}
 
-      {hasTrace && (
-        <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start w-full">
-          <TraceCollapsible defaultOpen={isBusy}>
-            <TraceCollapsibleTrigger>
-              <TraceLine status={summaryStatus}>
-                <TraceIcon>
-                  {summaryStatus === "running" ? (
-                    <LoaderIcon className="animate-spin" />
-                  ) : summaryStatus === "error" ? (
-                    <CircleAlertIcon />
-                  ) : (
-                    <CircleCheckIcon />
-                  )}
-                </TraceIcon>
-                <TraceTitle>
-                  {summaryStatus === "running"
-                    ? "Working…"
-                    : summaryStatus === "error"
-                      ? "Run failed"
-                      : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
-                </TraceTitle>
-              </TraceLine>
-            </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent>
-              <Trace>
-                {turn.steps.map((step) => (
-                  <TraceLine
-                    key={step.key}
-                    status={step.isError ? "error" : undefined}
-                    className="animate-in fade-in slide-in-from-left-2 duration-200"
-                  >
-                    <TraceIcon>
-                      {step.isError ? (
-                        <CircleAlertIcon />
-                      ) : (
-                        <CircleCheckIcon />
-                      )}
-                    </TraceIcon>
-                    <TraceTitle>{step.title}</TraceTitle>
-                  </TraceLine>
-                ))}
-              </Trace>
-            </TraceCollapsibleContent>
-          </TraceCollapsible>
-        </Trace>
-      )}
+      {blocks.map((block, i) => {
+        const isLast = i === blocks.length - 1;
+        return block.kind === "tools" ? (
+          <ToolTrace
+            key={block.key}
+            steps={block.steps}
+            defaultOpen={isBusy}
+            status={
+              isLast && turn.status === "failed"
+                ? "error"
+                : isLast && isBusy
+                  ? "running"
+                  : undefined
+            }
+          />
+        ) : (
+          <AgentText
+            key={block.key}
+            text={block.text}
+            streaming={isLast && isBusy}
+          />
+        );
+      })}
 
       {turn.status === "failed" && turn.failure && (
         <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {turn.failure}
         </div>
       )}
+    </div>
+  );
+}
 
-      {showAnswer && (
-        <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <BotIcon className="size-3.5" />
-          </span>
-          <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-            <Markdown
-              body={turn.answer ?? turn.answerDraft}
-              className="notes-md-sm"
-            />
-            {turn.answer === null && turn.answerDraft !== "" && (
-              <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
-            )}
-          </div>
-        </div>
-      )}
+/** Consecutive tool steps, open while the run is live. */
+function ToolTrace({
+  steps,
+  status,
+  defaultOpen,
+}: {
+  steps: StepState[];
+  status?: "running" | "error";
+  defaultOpen: boolean;
+}) {
+  const doneCount = steps.filter((s) => !s.isError).length;
+
+  return (
+    <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start w-full">
+      <TraceCollapsible defaultOpen={defaultOpen}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={status}>
+            <TraceIcon>
+              {status === "running" ? (
+                <LoaderIcon className="animate-spin" />
+              ) : status === "error" ? (
+                <CircleAlertIcon />
+              ) : (
+                <CircleCheckIcon />
+              )}
+            </TraceIcon>
+            <TraceTitle>
+              {status === "running"
+                ? "Working…"
+                : status === "error"
+                  ? "Run failed"
+                  : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
+            </TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <Trace>
+            {steps.map((step) => (
+              <TraceLine
+                key={step.key}
+                status={step.isError ? "error" : undefined}
+                className="animate-in fade-in slide-in-from-left-2 duration-200"
+              >
+                <TraceIcon>
+                  {step.isError ? <CircleAlertIcon /> : <CircleCheckIcon />}
+                </TraceIcon>
+                <TraceTitle>{step.title}</TraceTitle>
+              </TraceLine>
+            ))}
+          </Trace>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}
+
+/** Something the agent said, with a cursor while it is still arriving. */
+function AgentText({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <BotIcon className="size-3.5" />
+      </span>
+      <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
+        <Markdown body={text} className="notes-md-sm" />
+        {streaming && (
+          <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
+        )}
+      </div>
     </div>
   );
 }
