@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { Markdown } from "@/components/markdown";
 import {
   Trace,
   TraceCollapsible,
@@ -19,6 +20,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import {
   type AgentStep,
@@ -139,17 +141,21 @@ export function AgentPanel({ open }: { open: boolean }) {
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-col gap-3 p-3">
-            {messages.map((message, i) => (
+          {messages.map((message, i) => (
               <div
                 key={i}
-                className="self-end max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
+                className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-end max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
               >
-                {message.text}
+                <Markdown body={message.text} className="notes-md-sm text-primary-foreground" />
               </div>
             ))}
 
+            {busy && !showTrace && (
+              <Skeleton className="h-4 w-32 self-start" />
+            )}
+
             {showTrace && (
-              <Trace className="self-start">
+              <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start">
                 <TraceCollapsible defaultOpen={showTrace}>
                   <TraceCollapsibleTrigger>
                     <TraceLine status={summaryStatus}>
@@ -177,6 +183,7 @@ export function AgentPanel({ open }: { open: boolean }) {
                         <TraceLine
                           key={step.key}
                           status={step.isError ? "error" : undefined}
+                          className="animate-in fade-in slide-in-from-left-2 duration-200"
                         >
                           <TraceIcon>
                             {step.isError ? (
@@ -195,14 +202,14 @@ export function AgentPanel({ open }: { open: boolean }) {
             )}
 
             {status === "failed" && failure && (
-              <div className="self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {failure}
               </div>
             )}
 
             {answer && (
-              <div className="self-start max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-                {answer}
+              <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
+                <Markdown body={answer} className="notes-md-sm" />
               </div>
             )}
 
