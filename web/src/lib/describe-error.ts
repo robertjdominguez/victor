@@ -1,4 +1,4 @@
-import { NetworkError, NotesApiError, type ApiIssue } from "@/lib/notes-api";
+import { ApiError, NetworkError, type ApiIssue } from "@/lib/api";
 
 /**
  * A failure, in the voice the UI speaks. The API's error contract is
@@ -7,7 +7,7 @@ import { NetworkError, NotesApiError, type ApiIssue } from "@/lib/notes-api";
  */
 export function describeError(err: unknown): string {
   if (err instanceof NetworkError) return err.message;
-  if (err instanceof NotesApiError) {
+  if (err instanceof ApiError) {
     const issue: ApiIssue | undefined = err.body.error.issues[0];
     const field = issue?.path.filter(Boolean).join(".") ?? "";
     const label = field ? `${field} — ` : "";
