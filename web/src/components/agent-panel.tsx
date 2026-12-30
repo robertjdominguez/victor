@@ -6,8 +6,10 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   LoaderIcon,
+  MousePointerClickIcon,
   RotateCcwIcon,
   SendIcon,
+  SparklesIcon,
   UserIcon,
 } from "lucide-react";
 import { cn } from "cn";
@@ -91,6 +93,8 @@ type TurnState = {
 };
 
 export function AgentPanel({ open }: { open: boolean }) {
+  const scrollRef = React.useRef<HTMLDivElement | null>(null);
+  const [stickToBottom, setStickToBottom] = React.useState(true);
   const [turns, setTurns] = React.useState<TurnState[]>([]);
   const [draft, setDraft] = React.useState("");
 
@@ -100,15 +104,29 @@ export function AgentPanel({ open }: { open: boolean }) {
       turns[turns.length - 1].status === "running");
   const hasAny = turns.length > 0;
 
+  React.useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickToBottom) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [turns, stickToBottom]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const atBottom =
+      el.scrollHeight - (el.scrollTop + el.clientHeight) < 80;
+    setStickToBottom(atBottom);
+  };
+
   const patch = (key: string, fn: (t: TurnState) => TurnState) =>
-    setTurns((prev) =>
-      prev.map((t) => (t.key === key ? fn(t) : t)),
-    );
+    setTurns((prev) => prev.map((t) => (t.key === key ? fn(t) : t)));
 
   async function send() {
     const text = draft.trim();
     if (text === "" || busy) return;
     setDraft("");
+    setStickToBottom(true);
 
     const key = `t${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newTurn: TurnState = {
@@ -197,7 +215,10 @@ export function AgentPanel({ open }: { open: boolean }) {
       patch(key, (t) => ({
         ...t,
         status: "failed",
-        failure: cause instanceof Error ? cause.message : "could not reach the agent API",
+        failure:
+          cause instanceof Error
+            ? cause.message
+            : "could not reach the agent API",
       }));
     }
   }
@@ -205,6 +226,7 @@ export function AgentPanel({ open }: { open: boolean }) {
   function reset() {
     if (busy) return;
     setTurns([]);
+    setStickToBottom(true);
   }
 
   return (
@@ -228,16 +250,16 @@ export function AgentPanel({ open }: { open: boolean }) {
               onClick={reset}
               className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              <RotateCcwIcon className="size-3" />
-              New
+              <RotateCcwIcon className="size-3" /> New
             </Button>
           )}
-          <span className="ml-auto text-xs text-muted-foreground">
-            {busy ? "working" : "ready"}
-          </span>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           <div className="flex flex-col gap-3 p-3">
             {turns.map((turn) => (
               <Turn
@@ -247,12 +269,7 @@ export function AgentPanel({ open }: { open: boolean }) {
               />
             ))}
 
-            {!hasAny && (
-              <div className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                Ask a question to run the agent. Each turn is saved so the
-                next one can build on it.
-              </div>
-            )}
+            {!hasAny && <EmptyState onPick={(text) => setDraft(text)} />}
           </div>
         </div>
 
@@ -283,6 +300,53 @@ export function AgentPanel({ open }: { open: boolean }) {
 }
 
 /**
+ * Shown when the panel has no turns yet. Vertically centered in the
+ * scroll area, with a couple of clickable suggestion chips to start
+ * a conversation quickly.
+ */
+function EmptyState({ onPick }: { onPick: (text: string) => void }) {
+  const suggestions = [
+    "What have we been working on?",
+    "Find notes about the project setup",
+  ];
+  return (
+    <div className="flex h-full min-h-[16rem] flex-col items-center justify-center gap-4 py-10">
+      <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <BotIcon className="size-8" />
+      </div>
+      <div className="flex flex-col items-center gap-1 text-center">
+        <span className="text-sm font-medium">Start a new chat</span>
+        <span className="max-w-[20rem] text-xs text-muted-foreground">
+          Ask the assistant anything about your notes. It can search, read,
+          create and edit them.
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {suggestions.map((text, i) => {
+          const icon =
+            i === 0 ? (
+              <SparklesIcon className="size-4 text-primary" />
+            ) : (
+              <MousePointerClickIcon className="size-4 text-primary" />
+            );
+          return (
+            <button
+              key={text}
+              type="button"
+              onClick={() => onPick(text)}
+              className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              {icon}
+              {text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
  * One conversation turn, rendered in order. Older turns are collapsed
  * by default (their steps are not interesting once the answer is in);
  * the newest turn renders its trace open when it has steps.
@@ -300,16 +364,16 @@ function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-          <UserIcon className="size-3.5" />
-        </span>
+      <div className="flex items-start gap-2 justify-end animate-in fade-in slide-in-from-bottom-2 duration-200">
         <div className="max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground">
           <Markdown
             body={turn.goal}
             className="notes-md-sm text-primary-foreground"
           />
         </div>
+        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <UserIcon className="size-3.5" />
+        </span>
       </div>
 
       {isBusy && !hasTrace && (
