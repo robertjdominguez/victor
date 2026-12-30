@@ -65,6 +65,17 @@ export function createAgentPostgresStorage(dsn: string): PostgresAgentStorage {
       `;
       return rows[0] ? validRun(rows[0].run as unknown) : null;
     },
+    async list() {
+      await makeHome();
+      const rows = await sql`
+        SELECT run_id, run FROM agent_runs
+        ORDER BY (run->>'startedAt') ASC, run_id ASC
+      `;
+      return rows.map((row) => ({
+        runId: row.run_id as string,
+        run: validRun(row.run as unknown),
+      }));
+    },
     async prune(keep) {
       await makeHome();
       // Keep the newest `keep` runs (by startedAt), delete the rest.

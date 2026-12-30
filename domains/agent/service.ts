@@ -3,6 +3,8 @@ import {
   type AgentRun,
   type AgentStep,
   type AgentTool,
+  type Conversation,
+  type ConversationSummary,
   RunSchema,
   type RunInput,
 } from "./schema.ts";
@@ -36,7 +38,7 @@ import {
  */
 
 export type AgentErrorCode =
-  "UNKNOWN_TOOL" | "MODEL_FAILURE" | "VALIDATION_FAILED";
+  "UNKNOWN_TOOL" | "MODEL_FAILURE" | "VALIDATION_FAILED" | "NOT_FOUND";
 
 export class AgentError extends Error {
   readonly code: AgentErrorCode;
@@ -59,6 +61,10 @@ export class AgentError extends Error {
 
   static unknownTool(name: string): AgentError {
     return new AgentError("UNKNOWN_TOOL", `no such tool: ${name}`);
+  }
+
+  static conversationNotFound(id: string): AgentError {
+    return new AgentError("NOT_FOUND", `Conversation ${id} not found`);
   }
 
   /** A model-client failure; message is the adapter's. The harness
@@ -107,6 +113,10 @@ export interface AgentService {
   run(input: RunInput, onStep?: StepCallback): Promise<AgentRun>;
   /** fetch a prior run by id, as persisted by the storage port */
   get(runId: string): Promise<unknown | null>;
+  /** every conversation, most recently active first */
+  conversations(): Promise<ConversationSummary[]>;
+  /** one conversation with its runs; throws NOT_FOUND when it has none */
+  conversation(id: string): Promise<Conversation>;
 }
 
 export function createAgentService(options: AgentServiceOptions): AgentService {
@@ -120,6 +130,25 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
     const t = toolMap.get(name);
     if (!t) throw AgentError.unknownTool(name);
     return t;
+  };
+
+  // A run that names no conversation is one of its own, under its run id.
+  // Continuing it means naming that id, so the two then group together.
+  const loadConversations = async (): Promise<Conversation[]> => {
+    const groups = new Map<string, AgentRun[]>();
+    for (const { runId, run } of await storage.list()) {
+      const id = run.conversationId ?? runId;
+      const runs = groups.get(id);
+      if (runs) runs.push(run);
+      else groups.set(id, [run]);
+    }
+    return [...groups].map(([id, runs]) => ({
+      id,
+      title: runs[0].goal,
+      turns: runs.length,
+      updatedAt: runs[runs.length - 1].finishedAt,
+      runs,
+    }));
   };
 
   const runTool = async (name: string, args: Record<string, unknown>) => {
@@ -146,6 +175,10 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       const startedAt = clock();
       const runId = crypto.randomUUID();
       const goal = input.goal;
+      const conversation =
+        input.conversationId === undefined
+          ? {}
+          : { conversationId: input.conversationId };
       const steps = [] as unknown[];
       // Deltas are transport-only. The persisted transcript carries
       // only the final `answer` step (and any tool steps), not the
@@ -213,6 +246,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
         } catch (cause) {
           const err = AgentError.modelFailure(cause);
           const run = {
+            ...conversation,
             goal,
             status: "failed" as const,
             steps,
@@ -230,6 +264,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
           ctx.push(step);
           onStep?.(step);
           const run = {
+            ...conversation,
             goal,
             status: "completed" as const,
             steps: dropDeltas(steps),
@@ -282,6 +317,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
 
       // max-steps reached: the model never finished; the harness says so.
       const run = {
+        ...conversation,
         goal,
         status: "max-steps" as const,
         steps: dropDeltas(steps),
@@ -293,5 +329,18 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
     },
 
     get: (runId) => storage.get(runId),
+
+    async conversations() {
+      const all = await loadConversations();
+      return all
+        .map(({ runs: _runs, ...summary }) => summary)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    },
+
+    async conversation(id) {
+      const found = (await loadConversations()).find((c) => c.id === id);
+      if (!found) throw AgentError.conversationNotFound(id);
+      return found;
+    },
   };
 }

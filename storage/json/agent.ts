@@ -43,6 +43,17 @@ export function createAgentJsonStorage(dir: string): AgentStorage {
         throw err;
       }
     },
+    async list() {
+      const runs = await Promise.all(
+        (await listRunIds()).map(async (runId) => ({
+          runId,
+          run: await readRun(runId),
+        })),
+      );
+      return runs.sort((a, b) =>
+        a.run.startedAt.localeCompare(b.run.startedAt),
+      );
+    },
     async prune(keep: number) {
       const ids = await listRunIds();
       if (ids.length <= keep) return;

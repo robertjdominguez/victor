@@ -61,7 +61,15 @@ export const AgentRunStatusSchema = z.enum([
   "max-steps",
 ]);
 
+/**
+ * Names the conversation a run belongs to. The caller chooses it, so it
+ * can follow a conversation whose first run never reported back.
+ */
+export const ConversationIdSchema = z.string().trim().min(1).max(128);
+
 export const AgentRunSchema = z.object({
+  /** absent on a run that was not part of a named conversation */
+  conversationId: ConversationIdSchema.optional(),
   goal: z.string().trim().min(1),
   status: AgentRunStatusSchema,
   steps: z.array(AgentStepSchema),
@@ -74,6 +82,26 @@ export const AgentRunSchema = z.object({
 
 export type AgentRun = z.infer<typeof AgentRunSchema>;
 
+/** A conversation as a list shows it. */
+export const ConversationSummarySchema = z.object({
+  id: ConversationIdSchema,
+  /** the first run's goal */
+  title: z.string(),
+  /** how many runs it holds */
+  turns: z.int().positive(),
+  /** when its last run finished */
+  updatedAt: z.iso.datetime(),
+});
+
+export type ConversationSummary = z.infer<typeof ConversationSummarySchema>;
+
+/** A conversation in full: its runs, oldest first. */
+export const ConversationSchema = ConversationSummarySchema.extend({
+  runs: z.array(AgentRunSchema),
+});
+
+export type Conversation = z.infer<typeof ConversationSchema>;
+
 /**
  * The service's operation input, as a contract in its own right — the
  * same rule that makes AgentRunSchema the single source of truth for
@@ -84,6 +112,8 @@ export type AgentRun = z.infer<typeof AgentRunSchema>;
 export const RunSchema = z.object({
   /** the user's goal in plain language */
   goal: z.string().trim().min(1),
+  /** the conversation this run continues or starts */
+  conversationId: ConversationIdSchema.optional(),
   /** the model's id; default: the harness's default model (chosen in composition) */
   model: z.string().optional(),
   /** the harness's bound; default: 8 */
