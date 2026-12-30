@@ -17,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), "victor-notes-"));
 let base: string;
 
 beforeAll(async () => {
-  base = createServer({ dir, port: 0 }); // explicit: the suite never reads ambient env
+  base = createServer({ store: "json", dir, port: 0 }); // explicit: the suite never reads ambient env
 });
 
 afterAll(() => {
@@ -218,7 +218,7 @@ describe("the store is the choice, not a leak", () => {
   });
 
   test("a fresh server on the same store resumes — storage is a choice", async () => {
-    const resumed = createServer({ dir, port: 0 });
+    const resumed = createServer({ store: "json", dir, port: 0 });
     const notes = await (await fetch(`${resumed}/notes`)).json();
     expect(notes.some((n: { title: string }) => n.title === "on disk")).toBe(
       true,

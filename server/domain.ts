@@ -11,3 +11,19 @@ export interface DomainModule {
   ): HttpRoutes;
   tools(toolset: McpToolset, options: ComposeOptions): void;
 }
+
+/**
+ * One service per composition. A domain's routes and tools are given the
+ * same options object, so they get the same service: with the memory store,
+ * what the agent writes is what the routes serve.
+ */
+export function oncePerOptions<T>(
+  compose: (options: ComposeOptions) => T,
+): (options: ComposeOptions) => T {
+  const made = new WeakMap<ComposeOptions, { service: T }>();
+  return (options) => {
+    let entry = made.get(options);
+    if (!entry) made.set(options, (entry = { service: compose(options) }));
+    return entry.service;
+  };
+}
