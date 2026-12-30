@@ -60,7 +60,6 @@ function stepTitle(step: Extract<AgentStep, { kind: "tool" }>): string {
 type StepState = {
   key: string;
   title: string;
-  running: boolean;
   isError: boolean;
 };
 
@@ -74,85 +73,36 @@ export function AgentPanel({ open }: { open: boolean }) {
   const [failure, setFailure] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState("");
 
-  // Keep one running line visible while we're between steps.
-  const runningLine = React.useRef<StepState | null>(null);
-  const stepKey = React.useRef(0);
-
   const busy = status === "streaming";
   const anyFailed = steps.some((s) => s.isError);
-  const doneCount = steps.filter((s) => !s.running && !s.isError).length;
+  const doneCount = steps.filter((s) => !s.isError).length;
   const summaryFailed = (status === "failed" || anyFailed) && !busy;
-
-  function pushRunning() {
-    const line: StepState = {
-      key: `r${stepKey.current++}`,
-      title: "Working…",
-      running: true,
-      isError: false,
-    };
-    runningLine.current = line;
-    setSteps((prev) => [...prev, line]);
-  }
-
-  function markRunningDone() {
-    if (!runningLine.current) return;
-    const line = runningLine.current;
-    runningLine.current = null;
-    setSteps((prev) =>
-      prev.map((s) =>
-        s.key === line.key ? { ...s, running: false } : s,
-      ),
-    );
-  }
 
   async function send() {
     const text = draft.trim();
     if (text === "" || busy) return;
-    runningLine.current = null;
     setMessages((m) => [...m, { text }]);
     setSteps([]);
     setAnswer(null);
     setFailure(null);
     setStatus("streaming");
-    pushRunning();
+    let key = 0;
     try {
       await runAgent(
         text,
         (step) => {
           if (step.kind === "tool") {
-            // Append the finished step and keep one "Working…" line while
-            // the model decides the next action.
             const line: StepState = {
-              key: `s${stepKey.current++}`,
+              key: `s${key++}`,
               title: stepTitle(step),
-              running: false,
               isError: step.isError,
             };
-            runningLine.current = null;
-            setSteps((prev) => {
-              const next = [...prev];
-              for (let i = next.length - 1; i >= 0; i--) {
-                if (next[i].running) {
-                  next.splice(i, 1);
-                  break;
-                }
-              }
-              next.push(line, {
-                key: `r${stepKey.current++}`,
-                title: "Working…",
-                running: true,
-                isError: false,
-              });
-              runningLine.current = next[next.length - 1];
-              return next;
-            });
+            setSteps((prev) => [...prev, line]);
           } else if (step.kind === "answer") {
-            markRunningDone();
             setAnswer(step.summary);
           }
         },
         (done) => {
-          markRunningDone();
           if (done.status === "completed") setStatus("completed");
           else {
             setFailure(done.failure?.message ?? `run ended: ${done.status}`);
@@ -161,7 +111,6 @@ export function AgentPanel({ open }: { open: boolean }) {
         },
       );
     } catch (cause) {
-      markRunningDone();
       setFailure(
         cause instanceof Error ? cause.message : "could not reach the agent API",
       );
