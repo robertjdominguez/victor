@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rulesFromLlm, rulesFromText } from "./rules";
+import { resolveRules, rulesFromLlm, rulesFromText } from "./rules";
 
 describe("rulesFromText", () => {
   test("maps a required-nonempty sentence to a rule", () => {
@@ -31,6 +31,26 @@ describe("rulesFromText", () => {
   test("a sentence matching no known kind returns undefined", () => {
     const rule = rulesFromText("it smells like a dog");
     expect(rule).toBeUndefined();
+  });
+});
+
+describe("rules about known fields", () => {
+  const known = ["startsAt", "endsAt", "project"];
+
+  test("before and after both put the earlier field first", () => {
+    for (const s of ["endsAt must be after startsAt", "startsAt before endsAt"])
+      expect(rulesFromText(s, known)).toMatchObject({
+        kind: "cross-field-order",
+        fields: ["startsAt", "endsAt"],
+      });
+  });
+
+  test("a spec's sentences become rules; an unclear one is refused", () => {
+    const fields = known.map((name) => ({ name }));
+    expect(
+      resolveRules({ fields, rules: ["project must be unique"] }),
+    ).toMatchObject({ rules: [{ kind: "unique", fields: ["project"] }] });
+    expect(() => resolveRules({ fields, rules: ["be nice"] })).toThrow();
   });
 });
 

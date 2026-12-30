@@ -1,31 +1,36 @@
 # The `new` domain CLI
 
-`victor new <name>` scaffolds a new domain — the contract, the entity, the
-storage port, the service, the error class, the memory adapter, and the tests —
-from a small spec, the same shape every other domain in the monorepo speaks.
+`victor new <name>` creates a working domain from a small spec: its rules, three
+stores, HTTP routes, MCP tools, and a web page. There is nothing to edit by hand
+afterwards.
 
-The CLI is a generator: it writes files, it does not wire them in. The wire-in
-is a prose patch you read and apply. (C.3, C.4.)
+```
+just new-domain tasks              # asks questions
+just new-domain tasks tasks.json   # reads a spec
+```
 
 ## The flow
 
-```
-victor new tasks
-  → prompts (name, entity, fields, operations, rules, error codes, store)
-  → a `DomainSpec` (JSON)
-  → the rules, translated from plain English to the six known kinds
-  → 10 files under `domains/tasks/`
-  → a prose wire-in patch (`tasks-wire-in.txt`)
-  → you apply it, `bun install`, `bun test`
-```
+1. **Spec.** From the prompts or a file. Anything that cannot be generated is
+   refused here, by name.
+2. **Plan.** Every new file and every edit is computed in memory. If a file is
+   in the way, or a file to edit no longer looks as expected, nothing is
+   written.
+3. **Write.** The domain, its adapters in `storage/`, its faces in `server/`,
+   its page in `web/`, and one entry in each registry (`server/domains.ts`,
+   `storage/domains.ts`, `web/src/domains.ts`). Core changes leave the
+   registries alone, so a private copy of Victor with its own domains can merge
+   core updates without conflicts there.
+4. **Verify.** `bun install`, the whole test suite, and the web typecheck.
+   `just db-test` also runs the new Postgres adapter against a real database.
 
-`--spec <file>` skips the prompts and reads a pre-written `DomainSpec` JSON
-instead — the same file you can paste into the prompts.
+Running it again with the same spec changes nothing.
 
 ## The spec
 
-The `DomainSpec` is the small fixed JSON shape the CLI speaks. Six files define
-it (`cli/new/spec.ts`); the LLM is never allowed to see anything outside it.
+`cli/new/spec.ts` defines it. `id`, `createdAt`, and `updatedAt` are required
+fields, and `get` and `list` are required operations. `search` and `custom` are
+not generated yet. An operation with empty `args` takes every field.
 
 ```json
 {
@@ -78,42 +83,36 @@ it (`cli/new/spec.ts`); the LLM is never allowed to see anything outside it.
     }
   ],
   "errorCodes": ["NOT_FOUND", "VALIDATION_FAILED"],
-  "store": "memory"
+  "store": "json"
 }
 ```
 
+`store` is where the domain is kept when `STORE` is not set. All three adapters
+are always generated, and `STORE` switches every domain at once. The Postgres
+table is created on first use; later schema changes need a migration.
+
 ### The six rule kinds
 
-The LLM, when used, returns one of these — and only one of these. The
-deterministic path maps the user's sentence onto the same set.
+A rule is an object, or a sentence that names its fields ("endsAt must be after
+startsAt"). A sentence that fits none of these is refused.
 
-| Kind                | What the template renders                                      |
-| ------------------- | -------------------------------------------------------------- |
-| `required-nonempty` | a string field must be non-empty after trim (schema + service) |
-| `cross-field-order` | one date must be on or after another (service)                 |
-| `enum-membership`   | a field's value must be in a fixed set (schema)                |
-| `partial-nonempty`  | an update must change at least one field (service)             |
-| `unique`            | a field's value must be unique among all rows (service)        |
-| `immutable`         | a field cannot be changed after create (service)               |
-
-## The wire-in patch
-
-The patch is a prose list of the exact lines to add, in the files the
-composition root names (`package.json` workspaces, `storage/index.ts`,
-`server/services/index.ts`, the new `server/services/<name>.ts`, the new
-`server/mcp/<name>.ts`, and the `server/index.ts` router registration). Apply it
-in the order shown; `bun test` after step 6 is the seam that says the domain is
-wired in.
+| Kind                | What is generated                                       |
+| ------------------- | ------------------------------------------------------- |
+| `required-nonempty` | a string field must be non-empty after trim (schema)    |
+| `cross-field-order` | one date must be on or after another (service)          |
+| `enum-membership`   | a field's value must be in a fixed set (schema)         |
+| `partial-nonempty`  | an update must change at least one field (service)      |
+| `unique`            | a field's value must be unique among all rows (service) |
+| `immutable`         | a field cannot be changed after create (service)        |
 
 ## The LLM
 
-The optional LLM step (`rulesFromLlm`) is a translator, not a code writer. It is
-given a sentence and the six documented kinds, and it returns JSON:
-`{"kind", "fields", "message"}`. It never types TypeScript. The deterministic
-path (the default) never touches the network.
+The optional LLM step (`rulesFromLlm`, not wired to a command yet) is a
+translator, not a code writer. It is given a sentence and the six documented
+kinds, and it returns JSON: `{"kind", "fields", "message"}`. It never types
+TypeScript. The deterministic path (the default) never touches the network.
 
 ## Tests
 
-`bun test cli/new/` runs the spec, render, emit, rules, and patch seams. Each is
-green in isolation. The CLI does not run the tests it emits — that is the user's
-step 3.
+`bun test cli` checks the spec, the rules, every template, and that the files a
+domain is wired into still look the way the CLI expects.

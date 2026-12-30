@@ -9,7 +9,7 @@
 // pattern"; the LLM path is only allowed to pick one of the six
 // documented kinds and to name the fields.
 
-import { parseDomainSpec, RuleSpec, type RuleKind } from "./spec";
+import type { RuleKind, RuleSpec } from "./spec";
 
 export interface RuleDraft {
   kind: RuleKind;
@@ -89,9 +89,13 @@ function pickFields(sent: string, known?: string[], max = 2): string[] {
  * do not invent a rule.
  * We try every kind and accept the *most specific* match.
  */
-export function rulesFromText(sent: string): RuleSpec | undefined {
+export function rulesFromText(
+  sent: string,
+  known?: string[],
+): RuleSpec | undefined {
   const norm = sent.trim();
   if (!norm) return undefined;
+  if (known) return ruleAboutKnownFields(norm, known);
   const matches: RuleSpec[] = [];
   for (const { kind, match, fields } of KIND_PATTERNS) {
     if (!match(norm)) continue;
@@ -112,6 +116,52 @@ export function rulesFromText(sent: string): RuleSpec | undefined {
   };
   matches.sort((a, b) => rank[a.kind] - rank[b.kind]);
   return matches[0];
+}
+
+/**
+ * With the entity's fields in hand there is nothing to guess: a rule is
+ * about the fields its sentence names, in the order the kind needs.
+ */
+function ruleAboutKnownFields(
+  sent: string,
+  known: string[],
+): RuleSpec | undefined {
+  const at = (name: string) => sent.search(new RegExp(`\\b${name}\\b`, "i"));
+  const named = known
+    .filter((name) => at(name) >= 0)
+    .sort((a, b) => at(a) - at(b));
+
+  if (named.length === 2 && /\b(before|after)\b|>=|<=|≤|≥/.test(sent)) {
+    const laterFirst = /\bafter\b|>=|≥/.test(sent);
+    return {
+      kind: "cross-field-order",
+      fields: laterFirst ? named.reverse() : named,
+      message: sent,
+    };
+  }
+  const rule = rulesFromText(sent);
+  if (!rule || rule.kind === "cross-field-order") return undefined;
+  // "change at least one field" is about the update, not a named field.
+  const fields =
+    named.length === 0 && rule.kind === "partial-nonempty" ? known : named;
+  return fields.length > 0 ? { ...rule, fields } : undefined;
+}
+
+/** A raw spec whose rules may be plain sentences → one with only rules. */
+export function resolveRules(raw: unknown): unknown {
+  const spec = raw as { rules?: unknown; fields?: { name: string }[] };
+  if (!Array.isArray(spec?.rules) || !Array.isArray(spec.fields)) return raw;
+  const known = spec.fields.map((f) => f.name);
+  return {
+    ...spec,
+    rules: spec.rules.map((rule) => {
+      const sent = typeof rule === "string" ? rule : rule?.raw;
+      if (typeof sent !== "string") return rule;
+      const resolved = rulesFromText(sent, known);
+      if (!resolved) throw new Error(`cannot translate the rule "${sent}"`);
+      return resolved;
+    }),
+  };
 }
 
 export interface LlmResponse {

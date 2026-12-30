@@ -20,7 +20,7 @@ describe("DomainSpec parse", () => {
       "delete",
     ]);
     expect(spec.errorCodes).toEqual(["NOT_FOUND", "VALIDATION_FAILED"]);
-    expect(spec.store).toBe("memory");
+    expect(spec.store).toBe("json");
   });
 
   test("rejects an unknown rule kind", () => {
@@ -62,6 +62,36 @@ describe("DomainSpec parse", () => {
     expect(status?.type).toBe("enum");
     expect(status?.enum).toEqual(["open", "closed"]);
   });
+});
+
+describe("what cannot be generated is refused", () => {
+  const { operations, fields } = tasksSpecJson;
+  const refused: [string, object][] = [
+    ["a taken name", { name: "notes" }],
+    ["a name that is a path", { name: "../tasks" }],
+    ["a missing createdAt", { fields: fields.slice(0, 3) }],
+    [
+      "an operation with no template",
+      {
+        operations: [
+          ...operations,
+          { name: "search", args: [], returns: "list" },
+        ],
+      },
+    ],
+    [
+      "a rule about an unknown field",
+      { rules: [{ kind: "unique", fields: ["nope"], message: "x" }] },
+    ],
+    [
+      "a required field create never receives",
+      { fields: [...fields, { name: "body", type: "string" }] },
+    ],
+  ];
+  for (const [what, change] of refused)
+    test(what, () => {
+      expect(() => parseDomainSpec({ ...tasksSpecJson, ...change })).toThrow();
+    });
 });
 
 describe("RuleKindSchema", () => {

@@ -1,86 +1,95 @@
-import {
-  Memory{{entity}}Storage,
-  type CreateInput,
-  create{{entity_plural}}Service,
-  UpdateInput,
-  {{entity}}Schema,
-  {{entity_plural}}Error,
-  type {{entity}},
-} from "@victor/{{name}}";
+import { describe, expect, test } from "bun:test";
+import { {{Entity}}Schema, type {{Entity}} } from "./schema.ts";
+import { create{{Plural}}Service } from "./service.ts";
 
-describe("Memory storage + service", () => {
-  let storage: Memory{{entity}}Storage;
-  let service: ReturnType<typeof create{{entity_plural}}Service>;
+const NOWHERE = "00000000-0000-4000-8000-ffffffffffff";
 
-  beforeEach(() => {
-    storage = new Memory{{entity}}Storage();
-    service = create{{entity_plural}}Service(storage);
+/** A fake port: the domain's tests need nothing from storage/. */
+function setup() {
+  const rows = new Map<string, {{Entity}}>();
+  let now = Date.parse("2026-01-01T00:00:00.000Z");
+  const service = create{{Plural}}Service({
+    clock: () => new Date((now += 1000)),
+    storage: {
+      save: async (entity) => void rows.set(entity.id, entity),
+      get: async (id) => rows.get(id) ?? null,
+      list: async () => [...rows.values()],
+      delete: async (id) => rows.delete(id),
+    },
+  });
+  return { rows, service };
+}
+{{#if create}}
+
+const input = (n: number) => ({
+  {{createSample}}
+});
+{{/if}}
+{{#if update}}
+
+const changes = (n: number) => ({
+  {{updateSample}}
+});
+{{/if}}
+
+describe("{{name}} service", () => {
+  test("starts empty, and an unknown id is NOT_FOUND", async () => {
+    const { service } = setup();
+    expect(await service.list()).toEqual([]);
+    for (const id of [NOWHERE, "../not-an-id"])
+      await expect(service.get(id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+{{#if create}}
+
+  test("create returns a valid, stored {{noun}}", async () => {
+    const { service } = setup();
+    const made = await service.create(input(1));
+    expect({{Entity}}Schema.parse(made)).toEqual(made);
+    expect(made).toMatchObject(input(1));
+    expect(await service.get(made.id)).toEqual(made);
+    await service.create(input(2));
+    expect(await service.list()).toHaveLength(2);
   });
 
-  test("create: the round-trip returns a valid {{entity}}", async () => {
-    const created = await service.create({ title: "first" });
-    expect(created.id).toBeDefined();
-    expect(created.title).toBe("first");
-    expect(created.createdAt).toBeDefined();
-    expect(created.createdAt).toBe(created.updatedAt);
+  test("create refuses a field a caller may not set", async () => {
+    const { rows, service } = setup();
+    const sneaky = { ...input(1), id: NOWHERE };
+    await expect(service.create(sneaky)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
+    expect(rows.size).toBe(0);
+  });
+{{/if}}
+{{#if testUpdate}}
+
+  test("update changes the {{noun}} and moves updatedAt", async () => {
+    const { service } = setup();
+    const made = await service.create(input(1));
+    const updated = await service.update(made.id, changes(2));
+    expect(updated).toMatchObject({ ...changes(2), id: made.id });
+    expect(updated.createdAt).toBe(made.createdAt);
+    expect(updated.updatedAt > made.updatedAt).toBe(true);
+    expect(await service.get(made.id)).toEqual(updated);
   });
 
-  test("create: the schema rejects an invalid value", async () => {
-    // The domain's own rule: `title` must be non-empty after trim.
-    const promise = service.create({ title: "   " });
-    await expect(promise).rejects.toThrow({
+  test("an update that changes nothing is refused", async () => {
+    const { service } = setup();
+    const made = await service.create(input(1));
+    await expect(service.update(made.id, {})).rejects.toMatchObject({
       code: "VALIDATION_FAILED",
     });
   });
+{{/if}}
+{{#if testDelete}}
 
-  test("get: a stored {{entity}} is returned", async () => {
-    const created = await service.create({ title: "first" });
-    const found = await service.get(created.id);
-    expect(found.id).toBe(created.id);
+  test("delete removes it; deleting again is NOT_FOUND", async () => {
+    const { service } = setup();
+    const made = await service.create(input(1));
+    await service.delete(made.id);
+    await expect(service.delete(made.id)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
-
-  test("get: a missing id is NOT_FOUND", async () => {
-    const promise = service.get("00000000-0000-0000-0000-000000000000");
-    await expect(promise).rejects.toThrow({ code: "NOT_FOUND" });
-  });
-
-  test("list: returns the stored set, ordered by createdAt then id", async () => {
-    const a = await service.create({ title: "a" });
-    const b = await service.create({ title: "b" });
-    const rows = await service.list();
-    expect(rows.map((r) => r.title)).toContain("a");
-    expect(rows.map((r) => r.title)).toContain("b");
-    expect(rows).toHaveLength(2);
-  });
-
-  test("update: a change lands and updatedAt moves", async () => {
-    const created = await service.create({ title: "a" });
-    const updated = await service.update({ id: created.id, title: "b" });
-    expect(updated.title).toBe("b");
-    expect(updated.id).toBe(created.id);
-  });
-
-  test("update: an empty patch is VALIDATION_FAILED", async () => {
-    const created = await service.create({ title: "a" });
-    const promise = service.update({ id: created.id });
-    await expect(promise).rejects.toThrow({ code: "VALIDATION_FAILED" });
-  });
-
-  test("update: a trim-only title is VALIDATION_FAILED", async () => {
-    const created = await service.create({ title: "a" });
-    const promise = service.update({ id: created.id, title: "   " });
-    await expect(promise).rejects.toThrow({ code: "VALIDATION_FAILED" });
-  });
-
-  test("delete: removes the row and returns true", async () => {
-    const created = await service.create({ title: "a" });
-    const ok = await service.delete(created.id);
-    expect(ok).toBe(true);
-    await expect(service.get(created.id)).rejects.toThrow({ code: "NOT_FOUND" });
-  });
-
-  test("delete: a missing id is NOT_FOUND", async () => {
-    const promise = service.delete("00000000-0000-0000-0000-000000000000");
-    await expect(promise).rejects.toThrow({ code: "NOT_FOUND" });
-  });
+{{/if}}
+{{ruleTests}}
 });

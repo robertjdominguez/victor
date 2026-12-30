@@ -49,13 +49,8 @@ agent-smoke:
 
 # Scaffold a new domain. `just new-domain <name> [spec.json]`
 # See docs/new-domain-cli.md for the flow and spec shape.
-new-domain name="" spec="":
-    #!
-    if [ -n "{{spec}}" ]; then
-      bun cli/bin/victor.ts new {{name}} --spec {{spec}}
-    else
-      bun cli/bin/victor.ts new {{name}}
-    fi
+new-domain name spec="":
+    bun cli/bin/victor.ts new {{name}} {{ if spec != "" { "--spec " + spec } else { "" } }}
 
 # Format everything
 prettier:

@@ -1,22 +1,15 @@
-import { type {{entity}} } from "./schema.ts";
+import type { {{Entity}} } from "./schema.ts";
 
 /**
- * The seam: persistence of {{entity_plural}}. The domain owns the port;
- * the implementations live in the `storage/` layer and are wired in at
- * the composition root (the server). memory is for tests and embedded
- * use; JSON-on-disk for files. Interchangeable without touching any
- * caller, because nothing upstream names a file: it names this
- * interface.
- *
- * Async on purpose: a future database must be a file swap, not a
- * signature rewrite.
- *
- * Storage is dumb and honest: no domain rules live here. The contract
- * ({{entity}}Schema) is enforced on the way in _and_ on the way out.
+ * The seam: persistence of {{noun}} records. The domain owns the port; the
+ * adapters live in storage/ and are chosen in server/services/{{name}}.ts.
  */
-export interface {{entity}}Storage {
-  save({{entity_snake}}: {{entity}}): Promise<void>;
-  get(id: string): Promise<{{entity}} | null>;
-  list(): Promise<{{entity}}[]>;
+export interface {{Entity}}Storage {
+  /** upsert by id */
+  save(entity: {{Entity}}): Promise<void>;
+  get(id: string): Promise<{{Entity}} | null>;
+  /** oldest first */
+  list(): Promise<{{Entity}}[]>;
+  /** whether there was one to delete */
   delete(id: string): Promise<boolean>;
 }

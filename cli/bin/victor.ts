@@ -1,73 +1,74 @@
 #!/usr/bin/env bun
-// `victor new <name>` — the new-domain CLI.
+// `victor new <name>` — a working domain, from a spec, with no hand edits.
 //
-// The full flow: prompt → spec → rules (deterministic or LLM) → render
-// → emit → wire-in patch. Each step is a tested seam in `cli/new/`;
-// this file is only the command boundary.
+// spec (file or prompts) → plan → write → install → verify. Each step is
+// a seam in `cli/new/`; this file is only the command boundary.
 
-import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import * as clack from "@clack/prompts";
 import { Command } from "commander";
-import { emit } from "../new/emit";
-import { wireInPatch } from "../new/patch";
-import { rulesFromText } from "../new/rules";
+import { ZodError } from "zod/v4";
+import { plan, write } from "../new/apply";
 import { specFromPrompts } from "../new/prompts";
-import { parseDomainSpec } from "../new/spec";
+import { resolveRules } from "../new/rules";
+import { parseDomainSpec, type DomainSpec } from "../new/spec";
+import { run, verify, type Step } from "../new/verify";
+
+const root = join(import.meta.dir, "../..");
 
 const program = new Command();
 program.name("victor").description("The Victorian monorepo's toolkit.");
 
 program
   .command("new")
-  .description("Scaffold a new domain (schema, service, storage, tests).")
-  .argument("<name>", "the domain name, kebab-case (e.g. notes)")
-  .option(
-    "--spec <file>",
-    "a JSON spec file (overrides the interactive prompts)",
-  )
+  .description("Create a domain: rules, storage, HTTP, MCP, and a web page.")
+  .argument("<name>", "the domain name, plural and kebab-case (e.g. tasks)")
+  .option("--spec <file>", "a JSON spec file (instead of the prompts)")
   .action(async (name: string, opts: { spec?: string }) => {
-    const root = process.cwd();
-
-    // 1) spec: from a file, or interactive.
-    let spec;
+    let spec: DomainSpec;
     if (opts.spec) {
-      const raw = readFileSync(opts.spec, "utf8");
-      spec = parseDomainSpec(JSON.parse(raw));
-      clack.intro(`spec read from ${opts.spec}`);
+      const raw = JSON.parse(readFileSync(opts.spec, "utf8"));
+      spec = parseDomainSpec(resolveRules(raw));
+      if (spec.name !== name)
+        throw new Error(`the spec is for "${spec.name}", not "${name}"`);
     } else {
-      spec = await specFromPrompts();
+      spec = await specFromPrompts(name);
     }
 
-    // 2) rules: any rule that arrived as a plain-English sentence is
-    //    run through the deterministic translator now.
-    for (let i = 0; i < spec.rules.length; i++) {
-      const raw = (spec.rules[i] as unknown as { raw?: string }).raw;
-      if (raw) {
-        const translated = rulesFromText(raw);
-        if (translated) spec.rules[i] = translated;
-      }
-    }
-
-    // 3) emit the domain's files under `domains/<name>`.
-    const files = await emit(spec, root);
-    console.log(`emitted ${files.length} files under domains/${spec.name}/`);
-
-    // 4) the wire-in patch: prose the user reads and applies.
-    const patch = wireInPatch(spec);
-    const patchPath = join(root, `${spec.name}-wire-in.txt`);
-    await writeFile(patchPath, patch, "utf8");
-    console.log(`wire-in patch written to ${patchPath}`);
-
+    const changes = await plan(spec, root);
+    await write(changes, root);
+    for (const path of changes.created.keys()) console.log(`  + ${path}`);
+    for (const path of changes.edited.keys()) console.log(`  ~ ${path}`);
     console.log("");
-    console.log("Next:");
+
+    report(run("install", [process.execPath, "install"], root));
+    for (const step of verify(root)) report(step);
+
     console.log(
-      "  1. `just install` (or `bun install`) — the new domain is a workspace",
+      `\n${name} is ready. Run \`just dev\` and \`just web-dev\`, then`,
     );
-    console.log("  2. apply the wire-in patch (above, by hand)");
-    console.log("  3. `bun test` — the domain's tests run with the rest");
+    console.log(
+      `open http://localhost:${process.env.DEV_UI_PORT ?? 3001}/${name}`,
+    );
+    if (spec.store === "postgres")
+      console.log("It is stored in postgres by default: set DB_URL.");
   });
 
-program.parse();
+function report({ label, ok, output }: Step) {
+  console.log(`  ${ok ? "✓" : "✗"} ${label}`);
+  if (ok) return;
+  console.error(`\n${output}`);
+  console.error("The files are in place. Fix the above, then run this again.");
+  process.exit(1);
+}
+
+program.parseAsync().catch((err) => {
+  const why =
+    err instanceof ZodError
+      ? err.issues
+          .map((i) => [i.path.join("."), i.message].filter(Boolean).join(": "))
+          .join("\n  ")
+      : err.message;
+  console.error(`Nothing was written:\n  ${why}`);
+  process.exit(1);
+});

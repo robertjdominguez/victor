@@ -1,122 +1,117 @@
-import { randomUUID } from "node:crypto";
-import {
-  Create{{entity}}Schema,
-  type CreateInput,
-  Update{{entity}}Schema,
-  type UpdateInput,
-  {{entity}}Schema,
-  type {{entity}},
-} from "./schema.ts";
-import { {{entity}}Storage } from "./storage.ts";
+import { z } from "zod";
+import * as entities from "./entity.ts";
+import { {{Plural}}Error } from "./error.ts";
+import * as schema from "./schema.ts";
+import type { {{Entity}} } from "./schema.ts";
+import type { {{Entity}}Storage } from "./storage.ts";
 
-export type {{entity_plural}}ErrorCode = {{errorCodesBlock}};
-
-export class {{entity_plural}}Error extends Error {
-  readonly code: {{entity_plural}}ErrorCode;
-  readonly issues: ReadonlyArray<{
-    path: string[];
-    code: string;
-    message: string;
-  }>;
-
-  constructor(code, message, issues = []) {
-    super(message);
-    this.name = "{{entity_plural}}Error";
-    this.code = code;
-    this.issues = issues;
-  }
-
-  toJSON() {
-    return {
-      error: {
-        name: this.name,
-        code: this.code,
-        message: this.message,
-        issues: this.issues,
-      },
-    };
-  }
+export interface {{Plural}}ServiceOptions {
+  storage: {{Entity}}Storage;
+  /** the clock; default: the wall clock */
+  clock?: () => Date;
+  /** the id generator; default: crypto.randomUUID() */
+  id?: () => string;
 }
 
-export interface {{entity_plural}}Service {
-  create(input: CreateInput): Promise<{{entity}}>;
-  get(id: string): Promise<{{entity}}>;
-  list(): Promise<{{entity}}[]>;
-  update(input: UpdateInput): Promise<{{entity}}>;
-  delete(id: string): Promise<boolean>;
+export interface {{Plural}}Service {
+  get(id: string): Promise<{{Entity}}>;
+  list(): Promise<{{Entity}}[]>;
+{{#if create}}
+  create(input: schema.CreateInput): Promise<{{Entity}}>;
+{{/if}}
+{{#if update}}
+  update(id: string, changes: schema.UpdateInput): Promise<{{Entity}}>;
+{{/if}}
+{{#if delete}}
+  delete(id: string): Promise<void>;
+{{/if}}
 }
 
-export function create{{entity_plural}}Service(
-  storage: {{entity}}Storage,
-  now: () => string = () => new Date().toISOString(),
-): {{entity_plural}}Service {
-  const clock = now;
+function invalid(message: string, path: string[] = []): {{Plural}}Error {
+  return new {{Plural}}Error("VALIDATION_FAILED", message, [
+    { path, code: "custom", message },
+  ]);
+}
 
-  function fail(
-    code: {{entity_plural}}ErrorCode,
-    message: string,
-    issues: {{entity_plural}}Error["issues"] = [],
-  ): {{entity_plural}}Error {
-    return new {{entity_plural}}Error(code, message, issues);
-  }
+/** Parse, with a failure spoken in the domain's error contract. */
+function check<T>(contract: z.ZodType<T>, value: unknown): T {
+  const parsed = contract.safeParse(value);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.map((issue) => ({
+    path: issue.path.map(String),
+    code: issue.code ?? "custom",
+    message: issue.message,
+  }));
+  throw new {{Plural}}Error(
+    "VALIDATION_FAILED",
+    `invalid {{noun}}: ${issues[0]?.message}`,
+    issues,
+  );
+}
+
+export function create{{Plural}}Service(
+  options: {{Plural}}ServiceOptions,
+): {{Plural}}Service {
+  const { storage } = options;
+  const clock = options.clock ?? (() => new Date());
+  const makeId = options.id ?? (() => crypto.randomUUID());
+
+  const notFound = (id: string) =>
+    new {{Plural}}Error("NOT_FOUND", `{{noun}} ${id} not found`);
+
+  // An id that is not a uuid names nothing, and never reaches a store.
+  const isId = (id: unknown) => z.uuid().safeParse(id).success;
+
+  const load = async (id: string): Promise<{{Entity}}> => {
+    const found = isId(id) ? await storage.get(id) : null;
+    if (!found) throw notFound(id);
+    return found;
+  };
+
+  /** The rules no single field can express, then the write. */
+  const save = async (entity: {{Entity}}): Promise<{{Entity}}> => {
+    {{entityRules}}
+    {{uniqueRules}}
+    await storage.save(entity);
+    return entity;
+  };
 
   return {
+    get: load,
+
+    list: () => storage.list(),
+{{#if create}}
+
     async create(input) {
-      const createdAt = clock();
-      const base = { ...input, id: randomUUID(), createdAt, updatedAt: createdAt };
-      const parsed = {{entity}}Schema.safeParse(base);
-      if (!parsed.success) {
-        throw fail(
-          "VALIDATION_FAILED",
-          parsed.error.issues[0]?.message ?? "invalid {{entity_snake}}",
-          parsed.error.issues.map((i) => ({
-            path: i.path,
-            code: i.code,
-            message: i.message,
-          })),
-        );
-      }
-      const created = parsed.data;
-      await storage.save(created);
-      return created;
+      const valid = check(schema.Create{{Entity}}Schema, input);
+      return save(entities.create{{Entity}}(valid, { id: makeId(), at: clock() }));
     },
-    async get(id) {
-      const found = await storage.get(id);
-      if (!found) throw fail("NOT_FOUND", `{{entity_snake}} ${id} not found`);
-      return {{entity}}Schema.parse(found);
+{{/if}}
+{{#if update}}
+
+    async update(id, changes) {
+      const current = await load(id);
+      {{immutableRules}}
+      const applied = Object.fromEntries(
+        Object.entries(check(schema.Update{{Entity}}Schema, changes)).filter(
+          ([, value]) => value !== undefined,
+        ),
+      );
+      if (Object.keys(applied).length === 0) throw invalid({{partialMessage}});
+      return save(
+        check(schema.{{Entity}}Schema, {
+          ...current,
+          ...applied,
+          updatedAt: clock().toISOString(),
+        }),
+      );
     },
-    async list() {
-      const rows = await storage.list();
-      return rows.map((r) => {{entity}}Schema.parse(r));
-    },
-    async update(input) {
-      const id = input.id;
-      const found = await storage.get(id);
-      if (!found) throw fail("NOT_FOUND", `{{entity_snake}} ${id} not found`);
-      if (input.title !== undefined)
-        {{requiredNonemptyService}}
-      const { id: _id, ...patch } = input;
-      const merged = { ...found, ...patch, updatedAt: clock() };
-      const parsed = {{entity}}Schema.safeParse(merged);
-      if (!parsed.success) {
-        throw fail(
-          "VALIDATION_FAILED",
-          parsed.error.issues[0]?.message ?? "invalid {{entity_snake}}",
-          parsed.error.issues.map((i) => ({
-            path: i.path,
-            code: i.code,
-            message: i.message,
-          })),
-        );
-      }
-      const updated = parsed.data;
-      await storage.save(updated);
-      return updated;
-    },
+{{/if}}
+{{#if delete}}
+
     async delete(id) {
-      const deleted = await storage.delete(id);
-      if (!deleted) throw fail("NOT_FOUND", `{{entity_snake}} ${id} not found`);
-      return true;
+      if (!isId(id) || !(await storage.delete(id))) throw notFound(id);
     },
+{{/if}}
   };
 }

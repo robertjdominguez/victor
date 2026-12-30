@@ -1,129 +1,127 @@
 // `cli/new/prompts.ts`
 //
-// The interactive path to a `DomainSpec`. Uses `@clack/prompts`. The
-// LLM step is *not* here — when the user accepts a rule, it goes to
-// `rulesToRules` (deterministic) or `llmRulesToRules` (optional).
-//
-// This file is exercised indirectly: `bun test` does not drive the
-// prompts; the full path (spec → rules → emit → patch) is covered by
-// commit 6 and 8's tests.
+// The interactive path to a `DomainSpec`. It asks only what cannot be
+// derived; `parseDomainSpec` has the last word, as it does for a file.
 
 import * as clack from "@clack/prompts";
-import { parseDomainSpec } from "./spec";
+import { rulesFromText } from "./rules";
+import {
+  isSystemField,
+  parseDomainSpec,
+  type DomainSpec,
+  type FieldSpec,
+  type RuleSpec,
+} from "./spec";
 
-export interface ParsedSpecFile {
-  spec: unknown;
+async function ask<T>(answer: Promise<T | symbol>): Promise<T> {
+  const value = await answer;
+  if (clack.isCancel(value)) {
+    clack.cancel("cancelled; nothing was written");
+    process.exit(1);
+  }
+  return value as T;
 }
 
-/**
- * Walk the spec questions in order and produce a parsed `DomainSpec`.
- * Each question maps to one field of the spec. The user can skip the
- * interactive path entirely by passing a `--spec` JSON file (commit 8
- * handles that; `parseSpecFile` is the shared seam).
- */
-export async function specFromPrompts(): Promise<
-  ReturnType<typeof parseDomainSpec>
-> {
-  clack.intro("new domain");
+const text = async (message: string, initialValue = "") =>
+  ((await ask(clack.text({ message, initialValue }))) ?? "").trim();
 
-  const name = (await clack.text({
-    message: "Domain name (kebab-case, e.g. notes)?",
-    placeholder: "notes",
-  })) as string;
-  if (clack.isCancel(name)) clack.cancel("cancelled");
-  if (!name) clack.cancel("a name is required");
+const TYPES = ["string", "boolean", "number", "date", "enum", "uuid"] as const;
 
-  const entity = (await clack.text({
-    message: "The entity's PascalCase name (e.g. Note)?",
-    placeholder: name.charAt(0).toUpperCase() + name.slice(1),
-  })) as string;
-  if (clack.isCancel(entity)) clack.cancel("cancelled");
+export async function specFromPrompts(name: string): Promise<DomainSpec> {
+  clack.intro(`new domain: ${name}`);
 
-  const fieldNames = (await clack.text({
-    message:
-      "The entity's fields one per line, `name` then `type` " +
-      "(types: string, uuid, date, number, boolean, enum)?",
-    placeholder:
-      "id\nuuid\ntitle\nstring\nbody\nstring\ncreatedAt\ndate\nupdatedAt\ndate",
-  })) as string;
-  if (clack.isCancel(fieldNames)) clack.cancel("cancelled");
+  const guess = name
+    .replace(/ies$/, "y")
+    .replace(/s$/, "")
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
+  const entity = await text("One of them is called (PascalCase)?", guess);
 
-  const fields = parseFields(fieldNames);
+  clack.log.info("id, createdAt, and updatedAt are included.");
+  const fields: FieldSpec[] = [];
+  for (;;) {
+    const field = await text("Add a field (camelCase; blank when done)?");
+    if (field === "" && fields.length > 0) break;
+    if (!/^[a-z][A-Za-z0-9]*$/.test(field) || isSystemField(field)) {
+      clack.log.warn("A field needs a camelCase name of its own.");
+      continue;
+    }
+    const type = await ask(
+      clack.select({
+        message: `${field} is a`,
+        options: TYPES.map((value) => ({ value, label: value })),
+      }),
+    );
+    const values =
+      type === "enum"
+        ? (await text("Its values, comma-separated?"))
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined;
+    const required = await ask(
+      clack.confirm({ message: `Is ${field} required?` }),
+    );
+    fields.push({ name: field, type, optional: !required, enum: values });
+  }
 
-  const ops = (await clack.multiselect({
-    message: "Which operations?",
-    options: [
-      { value: "create", label: "create" },
-      { value: "get", label: "get" },
-      { value: "list", label: "list" },
-      { value: "search", label: "search" },
-      { value: "update", label: "update" },
-      { value: "delete", label: "delete" },
-    ],
-    required: true,
-  })) as string[];
-  if (clack.isCancel(ops)) clack.cancel("cancelled");
+  const known = [...fields.map((f) => f.name), "createdAt", "updatedAt"];
+  const rules: RuleSpec[] = [];
+  for (;;) {
+    const sentence = await text(
+      'Add a rule, like "title must be unique" (blank when done)?',
+    );
+    if (sentence === "") break;
+    const rule = rulesFromText(sentence, known);
+    if (rule) {
+      rules.push(rule);
+      clack.log.info(`${rule.kind}: ${rule.fields.join(", ")}`);
+    } else {
+      clack.log.warn(
+        "Not a rule this can generate. Name the fields it is about.",
+      );
+    }
+  }
 
-  const rules = (await clack.text({
-    message:
-      "The domain's rules, one per line, in plain English (or blank for none)?",
-    placeholder:
-      "title must be non-empty after trim\nupdatedAt must be on or after createdAt",
-  })) as string;
-  if (clack.isCancel(rules)) clack.cancel("cancelled");
+  const ops = await ask(
+    clack.multiselect({
+      message: "Besides get and list, it can",
+      options: ["create", "update", "delete"].map((value) => ({
+        value,
+        label: value,
+      })),
+      initialValues: ["create", "update", "delete"],
+      required: false,
+    }),
+  );
+  const store = await ask(
+    clack.select({
+      message: "Where is it stored when STORE is not set?",
+      options: [
+        { value: "json", label: "json (on disk)" },
+        { value: "postgres", label: "postgres (needs DB_URL)" },
+        { value: "memory", label: "memory (lost on restart)" },
+      ],
+    }),
+  );
 
-  const errorCodes = (
-    (await clack.text({
-      message: "The domain's error codes, comma-separated?",
-      placeholder: "NOT_FOUND, VALIDATION_FAILED",
-    })) as string
-  )
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const store = (await clack.select({
-    message: "The default store?",
-    options: [
-      { value: "memory", label: "memory (RAM)" },
-      { value: "json", label: "json (on-disk)" },
-      { value: "postgres", label: "postgres" },
-    ],
-    initialValue: "memory",
-  })) as string;
-  if (clack.isCancel(store)) clack.cancel("cancelled");
-
-  const raw = {
+  return parseDomainSpec({
     name,
     entity,
-    fields,
-    rules: rules
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => ({ raw: s })),
-    operations: ops.map((o) => ({
-      name: o,
+    fields: [
+      { name: "id", type: "uuid" },
+      ...fields,
+      { name: "createdAt", type: "date" },
+      { name: "updatedAt", type: "date" },
+    ],
+    rules,
+    operations: ["get", "list", ...ops].map((op) => ({
+      name: op,
       args: [],
-      returns: "entity" as const,
+      returns: "entity",
     })),
-    errorCodes,
+    errorCodes: [],
     store,
-  };
-
-  const spec = parseDomainSpec(raw);
-  clack.outro("spec drafted");
-  return spec;
-}
-
-function parseFields(text: string): Array<{ name: string; type: string }> {
-  const lines = text
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const fields: Array<{ name: string; type: string }> = [];
-  for (let i = 0; i + 1 < lines.length; i += 2) {
-    fields.push({ name: lines[i], type: lines[i + 1] });
-  }
-  return fields;
+  });
 }
