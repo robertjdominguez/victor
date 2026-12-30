@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Victor",
-  description: "Notes, with the architecture to outlast the stack.",
+  description: "A workspace organized by domain. The first is notes.",
 };
 
 /**

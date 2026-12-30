@@ -11,7 +11,7 @@ export default function Home() {
     <main className="flex flex-1 flex-col items-center justify-center gap-6">
       <h1 className="text-4xl font-semibold tracking-tight">Victor</h1>
       <p className="text-sm text-muted-foreground">
-        A notes app. The notes live a screen away.
+        Work lives one screen away. Start with the first domain, notes.
       </p>
       <Button asChild size="lg">
         <Link href="/notes">Notes</Link>
