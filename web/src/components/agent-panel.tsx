@@ -80,21 +80,60 @@ type StepState = {
 /** The raw wire step, kept per turn so the next request can ship it back. */
 type RawStep = Extract<AgentStep, { kind: "tool" } | { kind: "answer" }>;
 
+/** A stretch of a turn: something the agent said, or tools it ran. */
+type Block =
+  | { key: string; kind: "text"; text: string }
+  | { key: string; kind: "tools"; steps: StepState[] };
+
+/**
+ * Add a step to the turn's blocks, in the order things happened: the
+ * model may speak before it reaches for a tool, and what is already on
+ * screen must not move when it does.
+ */
+function appendStep(blocks: Block[], step: AgentStep): Block[] {
+  const last = blocks.at(-1);
+
+  if (step.kind === "tool") {
+    // Whitespace before a tool call is not speech, and must not split
+    // one run of tools into two.
+    const blank = last?.kind === "text" && last.text.trim() === "";
+    const kept = blank ? blocks.slice(0, -1) : blocks;
+    const prev = kept.at(-1);
+    const steps = prev?.kind === "tools" ? prev.steps : [];
+    const next: StepState = {
+      key: `s${steps.length}`,
+      title: stepTitle(step),
+      isError: step.isError,
+    };
+    return prev?.kind === "tools"
+      ? [...kept.slice(0, -1), { ...prev, steps: [...steps, next] }]
+      : [...kept, { key: `tools${kept.length}`, kind: "tools", steps: [next] }];
+  }
+
+  // A delta extends the text being streamed; the answer replaces it whole.
+  const text =
+    step.kind === "answer"
+      ? step.summary
+      : (last?.kind === "text" ? last.text : "") + step.text;
+  return last?.kind === "text"
+    ? [...blocks.slice(0, -1), { ...last, text }]
+    : [...blocks, { key: `text${blocks.length}`, kind: "text", text }];
+}
+
 type TurnStatus = "pending" | "running" | "completed" | "failed";
 
 /**
  * One turn of the conversation. The panel keeps them all, oldest
- * first; each turn is self-contained (goal, steps, answer, status) so
+ * first; each turn is self-contained (goal, blocks, answer, status) so
  * the rendering is uniform and the prior turns double as the
  * `context` sent on the next request.
  */
 type TurnState = {
   key: string;
   goal: string;
-  steps: StepState[];
+  blocks: Block[];
   rawSteps: RawStep[];
   answer: string | null;
-  answerDraft: string;
   status: TurnStatus;
   failure: string | null;
 };
@@ -110,14 +149,9 @@ function turnFromRun(run: AgentRun, key: string): TurnState {
   return {
     key,
     goal: run.goal,
-    steps: rawSteps.flatMap((s, i) =>
-      s.kind === "tool"
-        ? [{ key: `s${i}`, title: stepTitle(s), isError: s.isError }]
-        : [],
-    ),
+    blocks: rawSteps.reduce<Block[]>(appendStep, []),
     rawSteps,
     answer: answered ? (run.answer ?? null) : null,
-    answerDraft: "",
     status: answered ? "completed" : "failed",
     failure: answered
       ? null
@@ -190,10 +224,9 @@ export function AgentPanel({ open }: { open: boolean }) {
     const newTurn: TurnState = {
       key,
       goal: text,
-      steps: [],
+      blocks: [],
       rawSteps: [],
       answer: null,
-      answerDraft: "",
       status: "pending",
       failure: null,
     };
@@ -210,7 +243,6 @@ export function AgentPanel({ open }: { open: boolean }) {
         ...(t.answer !== null ? { answer: t.answer } : {}),
       }));
 
-    let stepIdx = 0;
     try {
       await runAgent(
         text,
@@ -220,22 +252,8 @@ export function AgentPanel({ open }: { open: boolean }) {
           patch(key, (t) => ({
             ...t,
             status: "running",
-            steps:
-              step.kind === "tool"
-                ? [
-                    ...t.steps,
-                    {
-                      key: `s${stepIdx++}`,
-                      title: stepTitle(step),
-                      isError: step.isError,
-                    },
-                  ]
-                : t.steps,
+            blocks: appendStep(t.blocks, step),
             rawSteps: keep ? [...t.rawSteps, keep] : t.rawSteps,
-            answerDraft:
-              step.kind === "answer_delta"
-                ? t.answerDraft + step.text
-                : t.answerDraft,
             answer: step.kind === "answer" ? step.summary : t.answer,
           }));
         },
@@ -255,7 +273,6 @@ export function AgentPanel({ open }: { open: boolean }) {
               patch(key, (t) => ({
                 ...t,
                 status: "completed",
-                answerDraft: "",
               }));
             }
           } else {
@@ -513,20 +530,13 @@ function EmptyState({ onPick }: { onPick: (text: string) => void }) {
 }
 
 /**
- * One conversation turn, rendered in order. Older turns are collapsed
- * by default (their steps are not interesting once the answer is in);
- * the newest turn renders its trace open when it has steps.
+ * One conversation turn: the user's message, then the agent's speech
+ * and tool traces in the order they happened.
  */
 function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
-  const summaryStatus =
-    turn.status === "failed"
-      ? "error"
-      : isBusy && turn.status === "running"
-        ? "running"
-        : undefined;
-  const doneCount = turn.steps.filter((s) => !s.isError).length;
-  const hasTrace = turn.steps.length > 0;
-  const showAnswer = turn.answer !== null || turn.answerDraft !== "";
+  const blocks = turn.blocks.filter(
+    (b) => b.kind === "tools" || b.text.trim() !== "",
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -542,81 +552,114 @@ function Turn({ turn, isBusy }: { turn: TurnState; isBusy: boolean }) {
         </span>
       </div>
 
-      {isBusy && !hasTrace && (
+      {isBusy && blocks.length === 0 && (
         <span className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start">
           <Skeleton className="h-4 w-32" />
         </span>
       )}
 
-      {hasTrace && (
-        <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start w-full">
-          <TraceCollapsible defaultOpen={isBusy}>
-            <TraceCollapsibleTrigger>
-              <TraceLine status={summaryStatus}>
-                <TraceIcon>
-                  {summaryStatus === "running" ? (
-                    <LoaderIcon className="animate-spin" />
-                  ) : summaryStatus === "error" ? (
-                    <CircleAlertIcon />
-                  ) : (
-                    <CircleCheckIcon />
-                  )}
-                </TraceIcon>
-                <TraceTitle>
-                  {summaryStatus === "running"
-                    ? "Working…"
-                    : summaryStatus === "error"
-                      ? "Run failed"
-                      : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
-                </TraceTitle>
-              </TraceLine>
-            </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent>
-              <Trace>
-                {turn.steps.map((step) => (
-                  <TraceLine
-                    key={step.key}
-                    status={step.isError ? "error" : undefined}
-                    className="animate-in fade-in slide-in-from-left-2 duration-200"
-                  >
-                    <TraceIcon>
-                      {step.isError ? (
-                        <CircleAlertIcon />
-                      ) : (
-                        <CircleCheckIcon />
-                      )}
-                    </TraceIcon>
-                    <TraceTitle>{step.title}</TraceTitle>
-                  </TraceLine>
-                ))}
-              </Trace>
-            </TraceCollapsibleContent>
-          </TraceCollapsible>
-        </Trace>
-      )}
+      {blocks.map((block, i) => {
+        const isLast = i === blocks.length - 1;
+        return block.kind === "tools" ? (
+          <ToolTrace
+            key={block.key}
+            steps={block.steps}
+            defaultOpen={isBusy}
+            status={
+              isLast && turn.status === "failed"
+                ? "error"
+                : isLast && isBusy
+                  ? "running"
+                  : undefined
+            }
+          />
+        ) : (
+          <AgentText
+            key={block.key}
+            text={block.text}
+            streaming={isLast && isBusy}
+          />
+        );
+      })}
 
       {turn.status === "failed" && turn.failure && (
         <div className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start max-w-[85%] rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {turn.failure}
         </div>
       )}
+    </div>
+  );
+}
 
-      {showAnswer && (
-        <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <BotIcon className="size-3.5" />
-          </span>
-          <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
-            <Markdown
-              body={turn.answer ?? turn.answerDraft}
-              className="notes-md-sm"
-            />
-            {turn.answer === null && turn.answerDraft !== "" && (
-              <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
-            )}
-          </div>
-        </div>
-      )}
+/** Consecutive tool steps, open while the run is live. */
+function ToolTrace({
+  steps,
+  status,
+  defaultOpen,
+}: {
+  steps: StepState[];
+  status?: "running" | "error";
+  defaultOpen: boolean;
+}) {
+  const doneCount = steps.filter((s) => !s.isError).length;
+
+  return (
+    <Trace className="animate-in fade-in slide-in-from-bottom-2 duration-200 self-start w-full">
+      <TraceCollapsible defaultOpen={defaultOpen}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={status}>
+            <TraceIcon>
+              {status === "running" ? (
+                <LoaderIcon className="animate-spin" />
+              ) : status === "error" ? (
+                <CircleAlertIcon />
+              ) : (
+                <CircleCheckIcon />
+              )}
+            </TraceIcon>
+            <TraceTitle>
+              {status === "running"
+                ? "Working…"
+                : status === "error"
+                  ? "Run failed"
+                  : `Researched in ${doneCount} step${doneCount === 1 ? "" : "s"}`}
+            </TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+          <Trace>
+            {steps.map((step) => (
+              <TraceLine
+                key={step.key}
+                status={step.isError ? "error" : undefined}
+                className="animate-in fade-in slide-in-from-left-2 duration-200"
+              >
+                <TraceIcon>
+                  {step.isError ? <CircleAlertIcon /> : <CircleCheckIcon />}
+                </TraceIcon>
+                <TraceTitle>{step.title}</TraceTitle>
+              </TraceLine>
+            ))}
+          </Trace>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
+  );
+}
+
+/** Something the agent said, with a cursor while it is still arriving. */
+function AgentText({ text, streaming }: { text: string; streaming: boolean }) {
+  return (
+    <div className="flex items-start gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <BotIcon className="size-3.5" />
+      </span>
+      <div className="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm">
+        <Markdown body={text} className="notes-md-sm" />
+        {streaming && (
+          <span className="ml-1 inline-block h-3 w-1.5 animate-pulse bg-muted-foreground align-middle" />
+        )}
+      </div>
     </div>
   );
 }
