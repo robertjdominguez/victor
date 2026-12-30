@@ -1,5 +1,6 @@
 import {
   createAgentService as agentFactory,
+  type AgentStorage,
   type ModelClient,
 } from "@victor/agent";
 import {
@@ -11,7 +12,6 @@ import {
 } from "@victor/notes";
 import { z } from "zod";
 import type { McpToolset } from "../mcp.ts";
-import { createAgentMemoryStorage } from "@victor/storage";
 
 /**
  * The agent domain on the MCP face: the harness runs here — the model
@@ -143,12 +143,13 @@ export function registerAgentTools(
   toolset: McpToolset,
   notesService: NotesService,
   model: ModelClient,
+  storage: AgentStorage,
 ): void {
   const tools = buildTools(notesService);
   const agentService = agentFactory({
     tools,
     model,
-    storage: createAgentMemoryStorage(),
+    storage,
   });
 
   toolset.register({

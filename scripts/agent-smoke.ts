@@ -10,8 +10,11 @@ import {
 import {
   createNotesMemoryStorage,
   createOllamaModelClient,
-  createAgentMemoryStorage,
+  createAgentJsonStorage,
 } from "../storage/index.ts";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 /**
  * `bun scripts/agent-smoke.ts` — one scripted goal against the real local
@@ -66,6 +69,11 @@ console.error(
 const notesService: NotesService = createNotesService({
   storage: createNotesMemoryStorage(),
 });
+
+// A fresh dir for this run's transcript: the smoke test is the proof the
+// run is persisted, not just in memory. The dir is a random sub-path of
+// the OS temp dir, so the call is repeatable without cleaning up first.
+const STORAGE_DIR = mkdtempSync(join(tmpdir(), "victor-smoke-"));
 
 const tools: (AgentTool & { handler?: ToolHandler })[] = [
   {
@@ -150,7 +158,7 @@ const tools: (AgentTool & { handler?: ToolHandler })[] = [
 const agent = createAgentService({
   tools,
   model: createOllamaModelClient({ model: MODEL, baseUrl: BASE_URL }),
-  storage: createAgentMemoryStorage(),
+  storage: createAgentJsonStorage(STORAGE_DIR),
   maxSteps: 6,
 });
 

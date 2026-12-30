@@ -8,10 +8,13 @@ import {
 } from "@victor/agent";
 import { createNotesService, type NotesService } from "@victor/notes";
 import {
-  createAgentMemoryStorage,
+  createAgentJsonStorage,
   createNotesMemoryStorage,
 } from "@victor/storage";
 import { createAgentRoutes, buildNotesTools } from "../http/agent-routes.ts";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 /**
  * A scripted model that emits a known sequence of completions.
@@ -40,7 +43,7 @@ function compose({
   const service = createAgentService({
     tools: buildNotesTools(notesService),
     model: scriptedModel(script),
-    storage: createAgentMemoryStorage(),
+    storage: createAgentJsonStorage(mkdtempSync(join(tmpdir(), "agent-test-"))),
   });
   return { service, notesService };
 }

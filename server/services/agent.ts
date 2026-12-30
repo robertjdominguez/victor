@@ -1,4 +1,8 @@
-import { createAgentService, type AgentService } from "@victor/agent";
+import {
+  createAgentService,
+  type AgentService,
+  type AgentStorage,
+} from "@victor/agent";
 import type { NotesService } from "@victor/notes";
 import {
   createAgentMemoryStorage,
@@ -27,6 +31,13 @@ export interface AgentComposeOptions extends ComposeOptions {
    * disabled.
    */
   agentModel?: string;
+  /**
+   * the agent domain's storage adapter. The caller chooses which
+   * (memory, json on disk, postgres, ...) — the server does not.
+   * A fresh in-memory store is the default, so a server composed
+   * without this stays single-process.
+   */
+  agentStore?: AgentStorage;
 }
 
 /**
@@ -34,7 +45,10 @@ export interface AgentComposeOptions extends ComposeOptions {
  * prerequisite is missing (no model name, or agent explicitly disabled).
  *
  * The notes service is reused — the agent's tools wrap the same
- * NotesService, so /agent and /notes see the same data.
+ * NotesService, so /agent and /notes see the same data. The storage
+ * adapter is the caller's choice — the composition root passes one in
+ * (the server's, the MCP face's, a test's), so this module names no
+ * technology.
  */
 export function composeAgentService(
   notesService: NotesService,
@@ -54,10 +68,11 @@ export function composeAgentService(
 
   const modelClient = createOllamaModelClient({ model, baseUrl });
   const tools = buildNotesTools(notesService);
+  const storage = options.agentStore ?? createAgentMemoryStorage();
 
   return createAgentService({
     tools,
     model: modelClient,
-    storage: createAgentMemoryStorage(),
+    storage,
   });
 }
