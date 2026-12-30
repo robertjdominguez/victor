@@ -1,0 +1,83 @@
+// `cli/new/spec.ts`
+//
+// The `DomainSpec` is the small, fixed JSON shape every other piece of
+// the CLI speaks. Templates render from it; the prompts produce it;
+// the LLM (optional) is constrained to it. It is the single source of
+// truth for what a "domain" is, in the same sense that each domain's
+// `schema.ts` is the source of truth for its own shape.
+//
+// Keep this file small. If you need to add a field, the templates must
+// change in the same commit (see the plan: invariant 4).
+
+import * as z from "zod/v4";
+
+/**
+ * The closed set of business-rule shapes the CLI knows how to express.
+ * The LLM, when used, returns `kind` from this set and nothing else.
+ * The deterministic path maps the user's prose onto the same set.
+ */
+export const RuleKindSchema = z.enum([
+  "cross-field-order", // a field must be >= another (updatedAt >= createdAt)
+  "required-nonempty", // a string field must be non-empty after trim
+  "enum-membership", // a field's value must be in a closed set
+  "partial-nonempty", // an update must change at least one field
+  "unique", // two rows cannot share the same value(s)
+  "immutable", // a field cannot be changed after create
+]);
+
+export const FieldSpecSchema = z
+  .object({
+    name: z.string().min(1),
+    type: z.enum(["string", "uuid", "date", "number", "boolean", "enum"]),
+    optional: z.boolean().optional(),
+    enum: z.array(z.string()).min(1).optional(),
+  })
+  .refine((f) => f.type !== "enum" || (f.enum?.length ?? 0) >= 1, {
+    message: "enum fields need a non-empty `enum` list",
+  });
+
+export const RuleSpecSchema = z.object({
+  kind: RuleKindSchema,
+  fields: z.array(z.string().min(1)).min(1),
+  message: z.string().min(1),
+});
+
+export const OperationSpecSchema = z
+  .object({
+    name: z.enum([
+      "create",
+      "get",
+      "list",
+      "search",
+      "update",
+      "delete",
+      "custom",
+    ]),
+    custom: z.string().min(1).optional(),
+    args: z.array(FieldSpecSchema),
+    returns: z.enum(["entity", "list", "void", "boolean"]),
+  })
+  .refine((o) => o.name !== "custom" || (o.custom?.length ?? 0) >= 1, {
+    message: "custom operations need a `custom` method name",
+  });
+
+export const DomainSpecSchema = z.object({
+  name: z.string().min(1),
+  entity: z.string().min(1),
+  fields: z.array(FieldSpecSchema).min(1),
+  rules: z.array(RuleSpecSchema),
+  operations: z.array(OperationSpecSchema),
+  errorCodes: z.array(z.string().min(1)),
+  store: z.enum(["memory", "json", "postgres"]),
+});
+
+export type RuleKind = z.infer<typeof RuleKindSchema>;
+export type FieldSpec = z.infer<typeof FieldSpecSchema>;
+export type RuleSpec = z.infer<typeof RuleSpecSchema>;
+export type OperationSpec = z.infer<typeof OperationSpecSchema>;
+export type DomainSpec = z.infer<typeof DomainSpecSchema>;
+
+/** Parse a raw JSON value into a `DomainSpec`, or throw a `z.ZodError`. */
+export function parseDomainSpec(raw: unknown): DomainSpec {
+  return DomainSpecSchema.parse(raw);
+}
