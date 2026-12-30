@@ -5,9 +5,10 @@
 # both). Never the reverse: a change in one layer does not re-run the
 # tests of a layer it cannot affect.
 #
-#   domains/notes/ or root config  -> the full suite (everything depends on it)
+#   domains/ or root config  -> the full suite (everything depends on it)
 #   storage/                       -> storage contract + server wire
 #   server/                        -> server wire
+#   cli/                           -> the generator's own tests
 #   nothing testable (docs, CI)    -> no tests; format still checked
 
 name: ci
@@ -52,17 +53,21 @@ jobs:
 
           count() { printf '%s\n' "$changed" | grep -cE "$1" || true; }
           root=$(count '^(package\.json|bun\.lock|\.prettierrc|justfile|README\.md)')
-          notes=$(count '^domains/notes/')
+          domains=$(count '^domains/')
           storage=$(count '^storage/')
           server=$(count '^server/')
+          cli=$(count '^cli/')
 
           files=""
-          if [ "$root" -gt 0 ] || [ "$notes" -gt 0 ]; then
-            files="domains/notes storage/contract.test.ts server/tests"
+          if [ "$root" -gt 0 ] || [ "$domains" -gt 0 ]; then
+            files="domains storage server/tests"
           elif [ "$storage" -gt 0 ]; then
-            files="storage/contract.test.ts server/tests"
+            files="storage server/tests"
           elif [ "$server" -gt 0 ]; then
             files="server/tests"
+          fi
+          if [ "$root" -gt 0 ] || [ "$cli" -gt 0 ]; then
+            files="$files cli"
           fi
 
           echo "test-files=$files" >> "$GITHUB_OUTPUT"

@@ -5,6 +5,8 @@ next-env.d.ts
 *.tsbuildinfo
 # the local notes store (root-anchored: never match domains/notes/)
 /notes/
+# where every other domain's json store lives by default
+/data/
 # the workspace shares one lockfile at the root; never a per-package one
 ui/bun.lock
 # the ui's end-to-end runs: recordings and reports are artifacts, not code

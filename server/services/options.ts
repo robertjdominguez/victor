@@ -37,5 +37,9 @@ export function composeOptionsFromEnv(): ComposeOptions {
   const store = (process.env.STORE ?? "json") as NonNullable<
     ComposeOptions["store"]
   >;
-  return store === "json" ? { dir: process.env.STORE_DIR } : { store };
+  if (store !== "json") return { store };
+  // Only an explicit STORE is a choice; unset, a domain's own default holds.
+  return process.env.STORE
+    ? { store, dir: process.env.STORE_DIR }
+    : { dir: process.env.STORE_DIR };
 }

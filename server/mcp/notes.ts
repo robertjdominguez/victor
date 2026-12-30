@@ -5,8 +5,8 @@ import {
   type NotesService,
   type UpdateInput,
 } from "@victor/notes";
-import { z } from "zod";
 import type { McpToolset } from "../mcp.ts";
+import { described, withId } from "./schema.ts";
 
 /**
  * The notes domain on the MCP face: the same one-for-one, map-don't-
@@ -25,32 +25,6 @@ const WORDING = {
   id: "The note's id.",
   q: "The text to search for. Matches case-insensitively anywhere in the title or the body.",
 } as const;
-
-function described(
-  contract: z.ZodType,
-  wording: Record<string, string> = {},
-): Record<string, unknown> {
-  const schema = z.toJSONSchema(contract) as unknown as {
-    properties?: Record<string, Record<string, unknown>>;
-  };
-  for (const [field, words] of Object.entries(wording)) {
-    const property = schema.properties?.[field];
-    if (property) property.description = words;
-  }
-  return schema;
-}
-
-/** Join the transport parameter (id) to a generated contract schema. */
-function withId(schema: Record<string, unknown>): Record<string, unknown> {
-  return {
-    ...schema,
-    properties: {
-      id: { type: "string", description: WORDING.id },
-      ...(schema.properties as Record<string, unknown>),
-    },
-    required: ["id", ...((schema.required as string[] | undefined) ?? [])],
-  };
-}
 
 export function registerNotesTools(
   toolset: McpToolset,
@@ -80,7 +54,7 @@ export function registerNotesTools(
   toolset.register({
     name: "notes_get",
     description: "Fetch a note by id.",
-    inputSchema: withId({ type: "object", properties: {} }),
+    inputSchema: withId({ type: "object", properties: {} }, WORDING.id),
     handle: (args) => service.get(args.id as string),
   });
 
@@ -91,6 +65,7 @@ export function registerNotesTools(
       "At least one must be provided; the other is left as it is.",
     inputSchema: withId(
       described(UpdateNoteSchema, { title: WORDING.title, body: WORDING.body }),
+      WORDING.id,
     ),
     handle: (args) => {
       const { id, ...changes } = args;
@@ -115,7 +90,7 @@ export function registerNotesTools(
   toolset.register({
     name: "notes_delete",
     description: "Delete a note by id. It is gone when this returns.",
-    inputSchema: withId({ type: "object", properties: {} }),
+    inputSchema: withId({ type: "object", properties: {} }, WORDING.id),
     handle: (args) => service.delete(args.id as string),
   });
 }

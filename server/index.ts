@@ -9,6 +9,7 @@ import {
 } from "./services/index.ts";
 import { resolveCorsOrigin } from "./utils/cors.ts";
 import { resolvePort } from "./utils/port.ts";
+import { domains } from "./domains.ts";
 
 export type { ComposeOptions } from "./services/index.ts";
 export { resolveCorsOrigin } from "./utils/cors.ts";
@@ -76,6 +77,9 @@ export function createServer(options: ServerOptions = {}): string {
       }),
     );
   }
+
+  for (const domain of domains)
+    routes.push(domain.routes(options, { log, cors: corsConfig }));
 
   const dispatch = (
     req: Request,

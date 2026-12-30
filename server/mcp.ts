@@ -11,6 +11,7 @@ import {
 import { resolveAgentStorage } from "./services/agent.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
 import { registerAgentTools } from "./mcp/agent.ts";
+import { domains } from "./domains.ts";
 
 /**
  * The MCP face: the domains' contracts spoken over one more protocol,
@@ -166,6 +167,8 @@ export function createMcpServer(options: McpComposeOptions = {}): Server {
     const storage = resolveAgentStorage(options);
     registerAgentTools(toolset, notesService, options.agentModel, storage);
   }
+
+  for (const domain of domains) domain.tools(toolset, options);
 
   return bindToolset(toolset, { log: options.log });
 }

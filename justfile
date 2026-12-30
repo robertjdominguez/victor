@@ -47,6 +47,11 @@ mcp:
 agent-smoke:
     bun scripts/agent-smoke.ts
 
+# Scaffold a new domain. `just new-domain <name> [spec.json]`
+# See docs/new-domain-cli.md for the flow and spec shape.
+new-domain name spec="":
+    bun cli/bin/victor.ts new {{name}} {{ if spec != "" { "--spec " + spec } else { "" } }}
+
 # Format everything
 prettier:
     bunx --bun prettier --write .
