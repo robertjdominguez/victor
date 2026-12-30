@@ -1,14 +1,8 @@
-import {
-  createAgentService,
-  type AgentService,
-  type AgentStorage,
-} from "@victor/agent";
+import { createAgentService, type AgentService } from "@victor/agent";
 import type { NotesService } from "@victor/notes";
-import {
-  createAgentMemoryStorage,
-  createOllamaModelClient,
-} from "@victor/storage";
+import { createOllamaModelClient } from "@victor/storage";
 import { buildNotesTools } from "../http/agent-routes.ts";
+import type { AgentStorage } from "@victor/agent";
 import type { ComposeOptions } from "./options.ts";
 
 export interface AgentComposeOptions extends ComposeOptions {
@@ -32,10 +26,9 @@ export interface AgentComposeOptions extends ComposeOptions {
    */
   agentModel?: string;
   /**
-   * the agent domain's storage adapter. The caller chooses which
-   * (memory, json on disk, postgres, ...) — the server does not.
-   * A fresh in-memory store is the default, so a server composed
-   * without this stays single-process.
+   * the agent domain's storage adapter. When the agent is enabled this
+   * is required: the caller chooses which (json on disk, postgres, ...)
+   * — the server does not pick a persistence for you.
    */
   agentStore?: AgentStorage;
 }
@@ -68,7 +61,14 @@ export function composeAgentService(
 
   const modelClient = createOllamaModelClient({ model, baseUrl });
   const tools = buildNotesTools(notesService);
-  const storage = options.agentStore ?? createAgentMemoryStorage();
+  const storage = options.agentStore;
+  if (!storage) {
+    // the agent is enabled but no storage was named: the composition
+    // root must say where runs live — there is no in-process default.
+    throw new Error(
+      "composeAgentService: agentStore is required when the agent is enabled",
+    );
+  }
 
   return createAgentService({
     tools,

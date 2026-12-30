@@ -9,6 +9,10 @@ import {
 } from "./services/index.ts";
 import { resolveCorsOrigin } from "./utils/cors.ts";
 import { resolvePort } from "./utils/port.ts";
+import { createAgentJsonStorage } from "@victor/storage";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export type { ComposeOptions } from "./services/index.ts";
 export { resolveCorsOrigin } from "./utils/cors.ts";
@@ -51,7 +55,16 @@ export function createServer(options: ServerOptions = {}): string {
 
   const log = (error: unknown) => console.error(error);
 
-  const agentService = composeAgentService(notesService, options);
+  const agentService = composeAgentService(notesService, {
+    ...options,
+    // a JSON dir for the run's transcript: the HTTP face is the first
+    // place this process says "a run is worth keeping", so it names
+    // a home for it. The domain does not pick a persistence for it.
+    agentStore:
+      options.agentStore ??
+      createAgentJsonStorage(mkdtempSync(join(tmpdir(), "victor-server-"))),
+    agentModel: options.agentModel ?? process.env.AGENT_MODEL,
+  });
   const routes: HttpRoutes[] = [
     createNotesRoutes({
       service: notesService,
