@@ -150,7 +150,7 @@ ephemeral storage) — both faces: the HTTP suite in `tests/server.test.ts` and
 the MCP suite in `tests/mcp.test.ts`. A domain is not done until all of them
 Storage implementations join the same discipline by being proven, unchanged, by
 the shared contract suite in `storage/contract.ts`: memory and JSON always, and
-Postgres whenever a scratch database is supplied through `NOTES_DATABASE_URL`.
+Postgres whenever a scratch database is supplied through `DB_URL`.
 Fixtures are generated from the domain schemas (zod arbitraries), never
 hand-copied — test data obeys the same contract as production data.
 

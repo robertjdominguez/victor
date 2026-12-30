@@ -5,9 +5,6 @@ import {
   createAgentPostgresStorage,
   createAgentJsonStorage,
 } from "@victor/storage";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { buildNotesTools } from "../http/agent-routes.ts";
 import type { AgentStorage } from "@victor/agent";
 import type { ComposeOptions } from "./options.ts";
@@ -28,24 +25,21 @@ export function resolveAgentStorage(
   if (options.store === "postgres") {
     const dsn =
       options.databaseUrl ??
-      process.env.NOTES_DATABASE_URL ??
+      process.env.DB_URL ??
       (() => {
         throw new Error(
           "store is 'postgres' but there is no database URL: " +
-            "pass databaseUrl or set NOTES_DATABASE_URL",
+            "pass databaseUrl or set DB_URL",
         );
       })();
     return createAgentPostgresStorage(dsn);
   }
-  // the face owns the dir choice: it is a transport-level concern, and
-  // the only face that composes the agent is the one that knows where
-  // a persistent home is acceptable. We do not pick here; the face does.
-  // no database was named: a JSON dir on disk. A temp dir per process
-  // keeps a face that doesn't name a store from clobbering a sibling
-  // face in the same tree, and the domain does not pick a persistence —
-  // the face does, and a face that names a database is the one that
-  // wants a durable home.
-  const dir = mkdtempSync(join(tmpdir(), "victor-agent-runs-"));
+  // the store choice decides the home: STORE_DIR when set, else "agent".
+  // A durable, named home is the honest default for a domain that stores
+  // conversations — a run that vanishes on restart is not a persistence
+  // choice. A caller that needs a temp or shared dir names one through
+  // options.dir.
+  const dir = options.dir ?? "agent";
   return createAgentJsonStorage(dir);
 }
 

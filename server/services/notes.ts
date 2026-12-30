@@ -21,11 +21,11 @@ export function composeNotesService(
       : options.store === "postgres"
         ? createNotesPostgresStorage(
             options.databaseUrl ??
-              process.env.NOTES_DATABASE_URL ??
+              process.env.DB_URL ??
               (() => {
                 throw new Error(
                   "store is 'postgres' but there is no database URL: " +
-                    "pass databaseUrl or set NOTES_DATABASE_URL",
+                    "pass databaseUrl or set DB_URL",
                 );
               })(),
           )
