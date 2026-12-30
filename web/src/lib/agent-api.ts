@@ -1,5 +1,6 @@
 /**
- * The wire contract of the agent streaming API (POST /agent/stream).
+ * The wire contract of the agent API (POST /agent/stream and
+ * GET /agent/conversations).
  * Mirrors domains/agent/schema.ts (AgentStep / AgentRun) and
  * server/http/agent-routes.ts (the SSE envelope). If the wire shape
  * changes, this file is the first place to look.
@@ -42,6 +43,7 @@ export type AgentStep = ToolStep | AnswerStep | AnswerDeltaStep;
 export type AgentRunStatus = "completed" | "failed" | "max-steps";
 
 export interface AgentRun {
+  conversationId?: string;
   goal: string;
   status: AgentRunStatus;
   steps: AgentStep[];
@@ -66,6 +68,43 @@ const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"
 ).replace(/\/+$/, "");
 
+/** A past conversation, as the history list shows it. */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  turns: number;
+  updatedAt: string;
+}
+
+/** A past conversation with its runs, oldest first. */
+export interface Conversation extends ConversationSummary {
+  runs: AgentRun[];
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+  } catch (cause) {
+    throw new Error("could not reach the agent API", { cause });
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: AgentFailure;
+    } | null;
+    throw new Error(
+      body?.error?.message ?? `the agent API returned ${res.status}`,
+    );
+  }
+  return (await res.json()) as T;
+}
+
+export const listConversations = () =>
+  getJson<ConversationSummary[]>("/agent/conversations");
+
+export const getConversation = (id: string) =>
+  getJson<Conversation>(`/agent/conversations/${encodeURIComponent(id)}`);
+
 /** A single prior turn, as the client's view of the wire shape. */
 export interface PriorTurn {
   goal: string;
@@ -83,6 +122,8 @@ export interface PriorTurn {
  * harness seeds its model context with it before the current goal, so a
  * new run is a continuation rather than a fresh start.
  *
+ * `conversationId` files the run under that conversation.
+ *
  * Returns a promise that resolves on `done` and rejects on transport
  * failure, including a stream that closes before `done`.
  */
@@ -91,6 +132,7 @@ export async function runAgent(
   onStep: (step: AgentStep) => void,
   onDone: (done: { status: AgentRunStatus; run?: AgentRun; failure?: AgentFailure }) => void,
   context?: PriorTurn[],
+  conversationId?: string,
 ): Promise<void> {
   let res: Response;
   try {
@@ -99,6 +141,7 @@ export async function runAgent(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         goal,
+        ...(conversationId ? { conversationId } : {}),
         ...(context && context.length > 0 ? { context } : {}),
       }),
       cache: "no-store",

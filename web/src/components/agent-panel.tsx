@@ -5,6 +5,7 @@ import {
   BotIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  HistoryIcon,
   LoaderIcon,
   MousePointerClickIcon,
   RotateCcwIcon,
@@ -27,10 +28,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 import {
+  type AgentRun,
   type AgentStep,
+  type ConversationSummary,
   type PriorTurn,
+  getConversation,
+  listConversations,
   runAgent,
 } from "@/lib/agent-api";
+import { describeError } from "@/lib/describe-error";
 import { useNotesStore } from "@/hooks/notes-store";
 
 /**
@@ -93,12 +99,60 @@ type TurnState = {
   failure: string | null;
 };
 
+const EMPTY_ANSWER = "The model returned an empty answer. Please try again.";
+
+/** A stored run, as the turn the panel would have shown when it ended. */
+function turnFromRun(run: AgentRun, key: string): TurnState {
+  const rawSteps = run.steps.filter(
+    (s): s is RawStep => s.kind !== "answer_delta",
+  );
+  const answered = run.status === "completed" && !!run.answer?.trim();
+  return {
+    key,
+    goal: run.goal,
+    steps: rawSteps.flatMap((s, i) =>
+      s.kind === "tool"
+        ? [{ key: `s${i}`, title: stepTitle(s), isError: s.isError }]
+        : [],
+    ),
+    rawSteps,
+    answer: answered ? (run.answer ?? null) : null,
+    answerDraft: "",
+    status: answered ? "completed" : "failed",
+    failure: answered
+      ? null
+      : run.status === "completed"
+        ? EMPTY_ANSWER
+        : (run.answer ?? `run ended: ${run.status}`),
+  };
+}
+
+/**
+ * crypto.randomUUID exists only in secure contexts, and the ui is also
+ * dialed over plain http on a tailnet; getRandomValues works in both.
+ */
+function newConversationId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function AgentPanel({ open }: { open: boolean }) {
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
   const [stickToBottom, setStickToBottom] = React.useState(true);
   const [turns, setTurns] = React.useState<TurnState[]>([]);
   const [draft, setDraft] = React.useState("");
   const { refresh } = useNotesStore();
+  // null until the first message names the conversation
+  const [conversationId, setConversationId] = React.useState<string | null>(
+    null,
+  );
+  const [showHistory, setShowHistory] = React.useState(false);
+  // null while the list is loading
+  const [history, setHistory] = React.useState<ConversationSummary[] | null>(
+    null,
+  );
+  const [historyError, setHistoryError] = React.useState<string | null>(null);
+  const [loadingId, setLoadingId] = React.useState<string | null>(null);
 
   const busy =
     turns.length > 0 &&
@@ -126,7 +180,9 @@ export function AgentPanel({ open }: { open: boolean }) {
 
   async function send() {
     const text = draft.trim();
-    if (text === "" || busy) return;
+    if (text === "" || busy || showHistory) return;
+    const conversation = conversationId ?? newConversationId();
+    setConversationId(conversation);
     setDraft("");
     setStickToBottom(true);
 
@@ -193,8 +249,7 @@ export function AgentPanel({ open }: { open: boolean }) {
               patch(key, (t) => ({
                 ...t,
                 status: "failed",
-                failure:
-                  "The model returned an empty answer. Please try again.",
+                failure: EMPTY_ANSWER,
               }));
             } else {
               patch(key, (t) => ({
@@ -212,6 +267,7 @@ export function AgentPanel({ open }: { open: boolean }) {
           }
         },
         context,
+        conversation,
       );
     } catch (cause) {
       patch(key, (t) => ({
@@ -229,9 +285,44 @@ export function AgentPanel({ open }: { open: boolean }) {
   }
 
   function reset() {
-    if (busy) return;
+    if (busy || loadingId !== null) return;
     setTurns([]);
+    setConversationId(null);
+    setShowHistory(false);
     setStickToBottom(true);
+  }
+
+  async function toggleHistory() {
+    if (busy || loadingId !== null) return;
+    if (showHistory) {
+      setShowHistory(false);
+      return;
+    }
+    setShowHistory(true);
+    setHistory(null);
+    setHistoryError(null);
+    try {
+      setHistory(await listConversations());
+    } catch (err) {
+      setHistoryError(describeError(err));
+    }
+  }
+
+  async function openConversation(id: string) {
+    if (busy || loadingId !== null) return;
+    setLoadingId(id);
+    setHistoryError(null);
+    try {
+      const { runs } = await getConversation(id);
+      setTurns(runs.map((run, i) => turnFromRun(run, `${id}-${i}`)));
+      setConversationId(id);
+      setStickToBottom(true);
+      setShowHistory(false);
+    } catch (err) {
+      setHistoryError(describeError(err));
+    } finally {
+      setLoadingId(null);
+    }
   }
 
   return (
@@ -245,13 +336,24 @@ export function AgentPanel({ open }: { open: boolean }) {
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
           <BotIcon className="size-4 text-muted-foreground" />
           <span className="text-sm font-semibold">Assistant</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={showHistory}
+            disabled={busy || loadingId !== null}
+            onClick={() => void toggleHistory()}
+            className="ml-auto h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground"
+          >
+            <HistoryIcon className="size-3" /> History
+          </Button>
           {hasAny && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               aria-label="New conversation"
-              disabled={busy}
+              disabled={busy || loadingId !== null}
               onClick={reset}
               className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
@@ -265,17 +367,27 @@ export function AgentPanel({ open }: { open: boolean }) {
           onScroll={onScroll}
           className="min-h-0 flex-1 overflow-y-auto"
         >
-          <div className="flex flex-col gap-3 p-3">
-            {turns.map((turn) => (
-              <Turn
-                key={turn.key}
-                turn={turn}
-                isBusy={busy && turn.key === turns[turns.length - 1].key}
-              />
-            ))}
+          {showHistory ? (
+            <ConversationList
+              conversations={history}
+              error={historyError}
+              currentId={conversationId}
+              loadingId={loadingId}
+              onPick={(id) => void openConversation(id)}
+            />
+          ) : (
+            <div className="flex flex-col gap-3 p-3">
+              {turns.map((turn) => (
+                <Turn
+                  key={turn.key}
+                  turn={turn}
+                  isBusy={busy && turn.key === turns[turns.length - 1].key}
+                />
+              ))}
 
-            {!hasAny && <EmptyState onPick={(text) => setDraft(text)} />}
-          </div>
+              {!hasAny && <EmptyState onPick={(text) => setDraft(text)} />}
+            </div>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background p-3">
@@ -286,14 +398,14 @@ export function AgentPanel({ open }: { open: boolean }) {
               if (e.key === "Enter") void send();
             }}
             placeholder="Ask a question…"
-            disabled={busy}
+            disabled={busy || showHistory}
             className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           />
           <Button
             type="button"
             aria-label="Send"
             className="h-9 size-9"
-            disabled={busy}
+            disabled={busy || showHistory}
             onClick={() => void send()}
           >
             <SendIcon />
@@ -301,6 +413,55 @@ export function AgentPanel({ open }: { open: boolean }) {
         </div>
       </div>
     </aside>
+  );
+}
+
+/** Past conversations, latest first; picking one loads it into the panel. */
+function ConversationList({
+  conversations,
+  error,
+  currentId,
+  loadingId,
+  onPick,
+}: {
+  conversations: ConversationSummary[] | null;
+  error: string | null;
+  currentId: string | null;
+  loadingId: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 p-3">
+      {error && (
+        <p role="alert" className="px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {conversations === null && !error && (
+        <Skeleton className="h-12 w-full" />
+      )}
+      {conversations?.length === 0 && (
+        <p className="px-3 py-2 text-sm text-muted-foreground">
+          No past conversations yet.
+        </p>
+      )}
+      {conversations?.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-current={c.id === currentId ? "true" : undefined}
+          disabled={loadingId !== null}
+          onClick={() => onPick(c.id)}
+          className="flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left transition-colors hover:bg-accent disabled:opacity-50 aria-[current=true]:bg-accent"
+        >
+          <span className="w-full truncate text-sm">{c.title}</span>
+          <span className="text-xs text-muted-foreground">
+            {new Date(c.updatedAt).toLocaleString()} · {c.turns}{" "}
+            {c.turns === 1 ? "message" : "messages"}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
 
