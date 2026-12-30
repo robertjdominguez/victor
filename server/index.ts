@@ -77,9 +77,16 @@ export function createServer(options: ServerOptions = {}): string {
     );
   }
 
-  const dispatch = (req: Request, url: URL): Promise<Response> => {
+  const dispatch = (
+    req: Request,
+    url: URL,
+    setIdleTimeout: (seconds: number) => void,
+  ): Promise<Response> => {
     const route = routes.find((r) => r.matches(url));
-    if (route) return route.handle(req, url);
+    if (route) {
+      if (route.idleTimeout !== undefined) setIdleTimeout(route.idleTimeout);
+      return route.handle(req, url);
+    }
     return Promise.resolve(
       new Response(
         JSON.stringify({
@@ -99,7 +106,10 @@ export function createServer(options: ServerOptions = {}): string {
 
   const server = Bun.serve({
     port: resolvePort(options.port),
-    fetch: (req) => dispatch(req, new URL(req.url)),
+    fetch: (req, server) =>
+      dispatch(req, new URL(req.url), (seconds) =>
+        server.timeout(req, seconds),
+      ),
   });
 
   return `http://localhost:${server.port}`;

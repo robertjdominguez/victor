@@ -182,6 +182,9 @@ export function createAgentRoutes({
   return {
     domain: "agent",
     matches,
+    // A run is silent for as long as the model takes to write a tool
+    // call; that is not an idle connection.
+    idleTimeout: 0,
     async handle(req, url) {
       const path = url.pathname;
       const method = req.method;
