@@ -8,7 +8,7 @@ export function resolveCorsOrigin(
   explicit?: string | string[],
 ): string | string[] | undefined {
   if (explicit !== undefined) return explicit;
-  const raw = process.env.NOTES_CORS_ORIGIN;
+  const raw = process.env.CORS_ORIGINS;
   if (raw === undefined || raw === "") return undefined;
   return raw
     .split(",")

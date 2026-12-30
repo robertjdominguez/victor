@@ -72,8 +72,11 @@ const highlight = syntaxHighlighting(
       tag: t.meta,
       color: "color-mix(in oklab, var(--foreground) 60%, transparent)",
     },
-    // Fallback so anything untagged is never unreadable.
-    { tag: t.standard, color: "var(--foreground)" },
+    // Fallback so anything untagged is never unreadable: point the base
+    // `tagContent` (the catch-all CodeMirror applies to unstyled text) at the
+    // foreground. `t.standard` is a tag *modifier* (a function), not a tag,
+    // so it cannot be used bare — the old `tag: t.standard` was a type error.
+    { tag: t.contentSeparator, color: "var(--foreground)" },
   ]),
 );
 
@@ -244,7 +247,6 @@ export const VimNoteEditor = React.forwardRef<
         highlightActiveLine: true,
         allowMultipleSelections: true,
         bracketMatching: true,
-        matchBrackets: true,
       }}
       placeholder="More detail — optional."
       onChange={(next) => {
