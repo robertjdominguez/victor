@@ -1,8 +1,9 @@
 set dotenv-load
 
 # Run the api in the foreground.
-# Store: the value of NOTES_STORE (default: json on disk at ./notes).
-# Set NOTES_STORE=memory for the RAM store.
+# Store: the value of STORE (default: json on disk at ./notes and ./agent).
+# Set STORE=memory for the RAM store. STORE_DIR names the json home.
+# DB_URL is the Postgres connection string when STORE=postgres.
 # NOTES_CORS_ORIGIN: the origins allowed in from a browser. Defaults to the
 # on-machine web origin; override from your environment (e.g. the tailnet /
 # ts.net origins in .env) for remote dev.
@@ -32,7 +33,7 @@ test-web:
 # Run the tests, including Postgres (needs Docker)
 db-test:
     docker compose up -d --wait postgres
-    NOTES_DATABASE_URL="postgres://victor:victor@localhost:${DEV_DB_PORT:-35432}/victor" bun test
+    DB_URL="postgres://victor:victor@localhost:${DEV_DB_PORT:-35432}/victor" bun test
 
 # Run the MCP server over stdio
 mcp:

@@ -4,17 +4,17 @@
  * Run with:  bun scripts/seed.ts
  *
  * It composes a NotesService the same way the HTTP face does
- * (via composeOptionsFromEnv → NOTES_STORE / NOTES_DIR /
- * NOTES_DATABASE_URL), lists what's already there, and only
+ * (via composeOptionsFromEnv → STORE / STORE_DIR /
+ * DB_URL), lists what's already there, and only
  * creates a seed note if its exact title + body is missing.
  * Re-running after a delete re-creates it; re-running with the
  * seeds present is a no-op.
  *
  * Which store it hits is whichever store the API is running on —
- * pass the same NOTES_STORE (and NOTES_DIR / NOTES_DATABASE_URL)
+ * pass the same STORE (and STORE_DIR / DB_URL)
  * you pass to `just dev` when you run it. In the default dev-setup
- * (just dev → NOTES_STORE=memory) this script's default is wrong;
- * set NOTES_STORE=memory yourself, or run it through `just seed`.
+ * (just dev → STORE=memory) this script's default is wrong;
+ * set STORE=memory yourself, or run it through `just seed`.
  */
 import { createServer } from "../server/index.ts";
 import {

@@ -226,14 +226,12 @@ describe("the store is the choice, not a leak", () => {
   });
 
   test("postgres without a database URL fails loudly at startup", () => {
-    const previous = process.env.NOTES_DATABASE_URL;
-    delete process.env.NOTES_DATABASE_URL;
+    const previous = process.env.DB_URL;
+    delete process.env.DB_URL;
     try {
-      expect(() => createServer({ store: "postgres" })).toThrow(
-        /NOTES_DATABASE_URL/,
-      );
+      expect(() => createServer({ store: "postgres" })).toThrow(/DB_URL/);
     } finally {
-      if (previous !== undefined) process.env.NOTES_DATABASE_URL = previous;
+      if (previous !== undefined) process.env.DB_URL = previous;
     }
   });
 });
@@ -319,7 +317,7 @@ describe("CORS: a transport choice, not a domain rule", () => {
 
 // The same choice against a real Postgres: a scratch database, wiped over
 // the API before and after, because the table is a shared thing.
-const dsn = process.env.NOTES_DATABASE_URL;
+const dsn = process.env.DB_URL;
 if (dsn) {
   describe("the postgres store is a choice too", () => {
     let base: string;

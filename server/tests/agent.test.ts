@@ -4,7 +4,7 @@ import {
   type AgentService,
   type ModelClient,
   type ModelCompletion,
-  AgentRun,
+  AgentStepSchema,
 } from "@victor/agent";
 import { createNotesService, type NotesService } from "@victor/notes";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@victor/storage";
 import { resolveAgentStorage } from "../services/agent.ts";
 import { createAgentRoutes, buildNotesTools } from "../http/agent-routes.ts";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -230,14 +230,23 @@ describe("resolveAgentStorage", () => {
     expect((storage as { close?: unknown }).close).toBeTypeOf("function");
   });
 
-  test("an explicit agentStore option wins over the shared store choice", () => {
-    const dir = mkdtempSync(join(tmpdir(), "seam-json-"));
-    const json = createAgentJsonStorage(dir);
-    const storage = resolveAgentStorage({
-      store: "postgres",
-      databaseUrl: "postgres://u:p@localhost:5432/db",
-      agentStore: json,
-    });
-    expect(storage).toBe(json);
+  test("a json store with no caller dir falls back to 'agent'", async () => {
+    // the default home is 'agent'; a run lands in ./agent/&lt;runId&gt;.json
+    const run = {
+      goal: "a goal",
+      status: "completed" as const,
+      steps: [AgentStepSchema.parse({ kind: "answer", summary: "done" })],
+      answer: "done",
+      startedAt: "2026-12-26T12:00:00.000Z",
+      finishedAt: "2026-12-26T12:00:00.000Z",
+    };
+    const storage = resolveAgentStorage({ store: "json" });
+    await storage.append("test-run", run);
+    const onDisk = JSON.parse(
+      readFileSync(join("agent", "test-run.json"), "utf8"),
+    );
+    expect(onDisk).toEqual(run);
+    // clean up the test artifact.
+    rmSync("agent", { recursive: true, force: true });
   });
 });

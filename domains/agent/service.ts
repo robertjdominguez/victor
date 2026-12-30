@@ -147,6 +147,11 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       const runId = crypto.randomUUID();
       const goal = input.goal;
       const steps = [] as unknown[];
+      // Deltas are transport-only. The persisted transcript carries
+      // only the final `answer` step (and any tool steps), not the
+      // chunks that produced it.
+      const dropDeltas = (arr: unknown[]) =>
+        arr.filter((s) => (s as { kind: string }).kind !== "answer_delta");
       // Seed the context with the prior conversation (if any) so the
       // model sees its own past turns, then the current goal.
       const prior = (input.context ?? []).flatMap((t) => {
@@ -219,13 +224,6 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
           throw err;
         }
 
-        // Deltas are transport-only. The persisted transcript carries
-        // only the final `answer` step (and any tool steps), not the
-        // chunks that produced it.
-        const stepsForRun = steps.filter(
-          (s) => (s as { kind: string }).kind !== "answer_delta",
-        );
-
         if (completion.kind === "answer") {
           const step = { kind: "answer" as const, summary: completion.text };
           steps.push(step);
@@ -234,7 +232,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
           const run = {
             goal,
             status: "completed" as const,
-            steps: stepsForRun,
+            steps: dropDeltas(steps),
             answer: completion.text,
             startedAt: startedAt.toISOString(),
             finishedAt: clock().toISOString(),
@@ -286,9 +284,7 @@ export function createAgentService(options: AgentServiceOptions): AgentService {
       const run = {
         goal,
         status: "max-steps" as const,
-        steps: steps.filter(
-          (s) => (s as { kind: string }).kind !== "answer_delta",
-        ),
+        steps: dropDeltas(steps),
         startedAt: startedAt.toISOString(),
         finishedAt: clock().toISOString(),
       };

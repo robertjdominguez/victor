@@ -31,8 +31,10 @@ curl -s localhost:3000/notes
 curl -s -X POST localhost:3000/notes -d '{"title":"hello","body":"world"}'
 ```
 
-Notes persist under `./notes/` by default (`NOTES_DIR` moves them); the storage
-is a choice, not a fact — the domain does not know which one.
+State lives in a domain's home: the JSON store is at `STORE_DIR` (default: the
+workspace-relative `notes` and `agent` dirs), or in Postgres when `STORE` is
+`postgres` and `DB_URL` points at a database. The storage is a choice, not a
+fact — the domain does not know which one.
 
 ## Development environment
 

@@ -1,7 +1,8 @@
 services:
-  # The scratch database for the postgres adapter's test suite. Local scratch by
-  # design — the credentials serve a single machine, and the production
-  # story is the DSN, not these defaults.
+  # Postgres for the domain storage. Scratch by default (dev/test);
+  # the same service is production's database when STORE=postgres,
+  # and the only difference in production is the durable volume and
+  # the stronger password.
   postgres:
     image: postgres:16-alpine
     environment:
@@ -18,6 +19,20 @@ services:
       timeout: 2s
       retries: 15
       start_period: 3s
+
+  # The composition root. The web UI is a separate front-end (Next.js)
+  # that talks to this server's HTTP — not a compose member.
+  server:
+    build: ./server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STORE: ${STORE:-postgres}
+      DB_URL: postgres://victor:victor@postgres:5432/victor
+      PORT: 3000
+    ports:
+      - ${DEV_PORT:-3000}:3000
 
 volumes:
   victor-pg:

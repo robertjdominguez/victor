@@ -14,11 +14,11 @@ import { PostgresNoteStorage, createNotesPostgresStorage } from "./notes.ts";
  * before each test: a database is shared by nature, so its tests
  * sweep for themselves.
  *
- * The suite runs only when NOTES_DATABASE_URL points at a Postgres;
+ * The suite runs only when DB_URL points at a Postgres;
  * without it, `bun test` stays honest everywhere: visible, skipped,
  * green. `just db-test` from the justfile is the way to turn it on.
  */
-const dsn = process.env.NOTES_DATABASE_URL;
+const dsn = process.env.DB_URL;
 
 if (dsn) {
   const admin = postgres(dsn, { max: 1 });
@@ -71,8 +71,8 @@ if (dsn) {
     await admin.end({ timeout: 5 });
   });
 } else {
-  describe.skip("postgres storage (skip: no NOTES_DATABASE_URL)", () => {
-    test("point NOTES_DATABASE_URL at a Postgres and this suite runs unmodified", () => {});
+  describe.skip("postgres storage (skip: no DB_URL)", () => {
+    test("point DB_URL at a Postgres and this suite runs unmodified", () => {});
   });
 }
 
