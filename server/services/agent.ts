@@ -1,4 +1,9 @@
-import { createAgentService, type AgentService } from "@victor/agent";
+import {
+  createAgentService,
+  type AgentService,
+  type AgentTool,
+  type ToolHandler,
+} from "@victor/agent";
 import type { NotesService } from "@victor/notes";
 import {
   createOllamaModelClient,
@@ -7,7 +12,20 @@ import {
 } from "@victor/storage";
 import { buildNotesTools } from "../http/agent-routes.ts";
 import type { AgentStorage } from "@victor/agent";
+import type { McpTool } from "../mcp.ts";
 import type { ComposeOptions } from "./options.ts";
+
+/** The registered domains' tools, in the shape the harness calls. */
+export function asAgentTools(
+  tools: McpTool[],
+): (AgentTool & { handler: ToolHandler })[] {
+  return tools.map(({ name, description, inputSchema, handle }) => ({
+    name,
+    description,
+    inputSchema,
+    handler: { handle },
+  }));
+}
 
 /**
  * The agent's storage, resolved from the shared compose options. When
@@ -77,7 +95,8 @@ export interface AgentComposeOptions extends ComposeOptions {
  * prerequisite is missing (no model name, or agent explicitly disabled).
  *
  * The notes service is reused — the agent's tools wrap the same
- * NotesService, so /agent and /notes see the same data. The storage
+ * NotesService, so /agent and /notes see the same data. The registered
+ * domains' tools arrive ready-made in `domainTools`. The storage
  * adapter is the caller's choice — the composition root passes one in
  * (the server's, the MCP face's, a test's), so this module names no
  * technology.
@@ -85,6 +104,7 @@ export interface AgentComposeOptions extends ComposeOptions {
 export function composeAgentService(
   notesService: NotesService,
   options: AgentComposeOptions = {},
+  domainTools: McpTool[] = [],
 ): AgentService | null {
   const model = options.agentModel ?? process.env.AGENT_MODEL;
   if (model === undefined || model === "") {
@@ -99,7 +119,10 @@ export function composeAgentService(
     "http://localhost:11434";
 
   const modelClient = createOllamaModelClient({ model, baseUrl });
-  const tools = buildNotesTools(notesService);
+  const tools = [
+    ...buildNotesTools(notesService),
+    ...asAgentTools(domainTools),
+  ];
   const storage = resolveAgentStorage(options);
 
   return createAgentService({

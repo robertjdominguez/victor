@@ -151,11 +151,11 @@ export interface McpComposeOptions extends ComposeOptions {
 }
 
 /**
- * The face, composed: the notes domain and (when a model client is
- * composed) the agent domain. The notes service is shared: the
- * agent's tools call the same instance as the direct notes tools, so
- * a single run of the harness and a single direct MCP call land on the
- * same notes storage.
+ * The face, composed: the notes domain, the registered domains, and (when
+ * a model client is composed) the agent domain. The services are shared:
+ * the agent's tools call the same instances as the direct tools, so a
+ * single run of the harness and a single direct MCP call land on the
+ * same storage.
  */
 export function createMcpServer(options: McpComposeOptions = {}): Server {
   const notesService = composeNotesService(options);
@@ -163,12 +163,20 @@ export function createMcpServer(options: McpComposeOptions = {}): Server {
 
   registerNotesTools(toolset, notesService);
 
+  const domainTools = createToolset();
+  for (const domain of domains) domain.tools(domainTools, options);
+  for (const tool of domainTools.list()) toolset.register(tool);
+
   if (options.agentModel) {
     const storage = resolveAgentStorage(options);
-    registerAgentTools(toolset, notesService, options.agentModel, storage);
+    registerAgentTools(
+      toolset,
+      notesService,
+      options.agentModel,
+      storage,
+      domainTools.list(),
+    );
   }
-
-  for (const domain of domains) domain.tools(toolset, options);
 
   return bindToolset(toolset, { log: options.log });
 }

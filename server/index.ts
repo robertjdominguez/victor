@@ -10,6 +10,7 @@ import {
 import { resolveCorsOrigin } from "./utils/cors.ts";
 import { resolvePort } from "./utils/port.ts";
 import { domains } from "./domains.ts";
+import { createToolset } from "./mcp.ts";
 
 export type { ComposeOptions } from "./services/index.ts";
 export { resolveCorsOrigin } from "./utils/cors.ts";
@@ -52,14 +53,22 @@ export function createServer(options: ServerOptions = {}): string {
 
   const log = (error: unknown) => console.error(error);
 
-  const agentService = composeAgentService(notesService, {
-    ...options,
-    // when no adapter was named, the face resolves one: postgres when
-    // the shared store is postgres (so a process that named a database
-    // lands its agent runs alongside its notes runs there), json on
-    // disk otherwise. A face may always name one explicitly to choose.
-    agentModel: options.agentModel ?? process.env.AGENT_MODEL,
-  });
+  // The agent may call whatever the registered domains offer over MCP.
+  const domainTools = createToolset();
+  for (const domain of domains) domain.tools(domainTools, options);
+
+  const agentService = composeAgentService(
+    notesService,
+    {
+      ...options,
+      // when no adapter was named, the face resolves one: postgres when
+      // the shared store is postgres (so a process that named a database
+      // lands its agent runs alongside its notes runs there), json on
+      // disk otherwise. A face may always name one explicitly to choose.
+      agentModel: options.agentModel ?? process.env.AGENT_MODEL,
+    },
+    domainTools.list(),
+  );
   const routes: HttpRoutes[] = [
     createNotesRoutes({
       service: notesService,

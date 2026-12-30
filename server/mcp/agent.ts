@@ -11,7 +11,8 @@ import {
   type UpdateInput,
 } from "@victor/notes";
 import { z } from "zod";
-import type { McpToolset } from "../mcp.ts";
+import type { McpTool, McpToolset } from "../mcp.ts";
+import { asAgentTools } from "../services/agent.ts";
 
 /**
  * The agent domain on the MCP face: the harness runs here — the model
@@ -137,15 +138,16 @@ const RunInputSchema = z
     model: z.string().optional(),
     maxSteps: z.int().positive().max(64).optional(),
   })
-  .describe("A goal for the agent to accomplish, using the notes tools.");
+  .describe("A goal for the agent to accomplish, using the domains' tools.");
 
 export function registerAgentTools(
   toolset: McpToolset,
   notesService: NotesService,
   model: ModelClient,
   storage: AgentStorage,
+  domainTools: McpTool[] = [],
 ): void {
-  const tools = buildTools(notesService);
+  const tools = [...buildTools(notesService), ...asAgentTools(domainTools)];
   const agentService = agentFactory({
     tools,
     model,
@@ -156,7 +158,7 @@ export function registerAgentTools(
     name: "agent_run",
     description:
       "Hand the agent a goal in plain language. It will make model calls, " +
-      "invoke the notes tools, and return the finished run " +
+      "invoke the domains' tools, and return the finished run " +
       "(transcript + status + answer).",
     inputSchema: described(RunInputSchema, {
       goal: WORDING.goal,
