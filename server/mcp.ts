@@ -8,6 +8,7 @@ import {
   composeOptionsFromEnv,
   type ComposeOptions,
 } from "./services/index.ts";
+import { resolveAgentStorage } from "./services/agent.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
 import { registerAgentTools } from "./mcp/agent.ts";
 
@@ -162,12 +163,7 @@ export function createMcpServer(options: McpComposeOptions = {}): Server {
   registerNotesTools(toolset, notesService);
 
   if (options.agentModel) {
-    const storage = options.agentStore;
-    if (!storage) {
-      throw new Error(
-        "createMcpServer: agentStore is required when the agent is enabled",
-      );
-    }
+    const storage = resolveAgentStorage(options);
     registerAgentTools(toolset, notesService, options.agentModel, storage);
   }
 
@@ -175,12 +171,7 @@ export function createMcpServer(options: McpComposeOptions = {}): Server {
 }
 
 if (import.meta.main) {
-  const { createOllamaModelClient, createAgentJsonStorage } =
-    await import("@victor/storage");
-  const { mkdtempSync } = await import("node:fs");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const agentDir = mkdtempSync(join(tmpdir(), "victor-mcp-"));
+  const { createOllamaModelClient } = await import("@victor/storage");
   const options = composeOptionsFromEnv();
   const server = createMcpServer({
     ...options,
@@ -190,7 +181,6 @@ if (import.meta.main) {
           baseUrl: process.env.OLLAMA_BASE_URL,
         })
       : undefined,
-    agentStore: createAgentJsonStorage(agentDir),
   });
   const { StdioServerTransport } =
     await import("@modelcontextprotocol/sdk/server/stdio.js");

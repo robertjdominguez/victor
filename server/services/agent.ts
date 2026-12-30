@@ -1,9 +1,53 @@
 import { createAgentService, type AgentService } from "@victor/agent";
 import type { NotesService } from "@victor/notes";
-import { createOllamaModelClient } from "@victor/storage";
+import {
+  createOllamaModelClient,
+  createAgentPostgresStorage,
+  createAgentJsonStorage,
+} from "@victor/storage";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildNotesTools } from "../http/agent-routes.ts";
 import type { AgentStorage } from "@victor/agent";
 import type { ComposeOptions } from "./options.ts";
+
+/**
+ * The agent's storage, resolved from the shared compose options. When
+ * the composer named one explicitly (options.agentStore) it wins; when
+ * the shared store is postgres and a URL is resolvable, it is the
+ * Postgres adapter; otherwise it is a JSON dir on disk. This keeps the
+ * choice in one place so both faces (HTTP, MCP) speak it without
+ * duplicating the logic, and a process that names a database sees its
+ * agent runs land alongside its notes runs in the same database.
+ */
+export function resolveAgentStorage(
+  options: ComposeOptions = {},
+): AgentStorage {
+  if (options.agentStore) return options.agentStore;
+  if (options.store === "postgres") {
+    const dsn =
+      options.databaseUrl ??
+      process.env.NOTES_DATABASE_URL ??
+      (() => {
+        throw new Error(
+          "store is 'postgres' but there is no database URL: " +
+            "pass databaseUrl or set NOTES_DATABASE_URL",
+        );
+      })();
+    return createAgentPostgresStorage(dsn);
+  }
+  // the face owns the dir choice: it is a transport-level concern, and
+  // the only face that composes the agent is the one that knows where
+  // a persistent home is acceptable. We do not pick here; the face does.
+  // no database was named: a JSON dir on disk. A temp dir per process
+  // keeps a face that doesn't name a store from clobbering a sibling
+  // face in the same tree, and the domain does not pick a persistence —
+  // the face does, and a face that names a database is the one that
+  // wants a durable home.
+  const dir = mkdtempSync(join(tmpdir(), "victor-agent-runs-"));
+  return createAgentJsonStorage(dir);
+}
 
 export interface AgentComposeOptions extends ComposeOptions {
   /**
@@ -26,9 +70,10 @@ export interface AgentComposeOptions extends ComposeOptions {
    */
   agentModel?: string;
   /**
-   * the agent domain's storage adapter. When the agent is enabled this
-   * is required: the caller chooses which (json on disk, postgres, ...)
-   * — the server does not pick a persistence for you.
+   * the agent domain's storage adapter. When absent, the face resolves
+   * one from the shared options (postgres when the shared store is
+   * postgres, json on disk otherwise). A face may always name one
+   * explicitly to override that choice.
    */
   agentStore?: AgentStorage;
 }
@@ -61,14 +106,7 @@ export function composeAgentService(
 
   const modelClient = createOllamaModelClient({ model, baseUrl });
   const tools = buildNotesTools(notesService);
-  const storage = options.agentStore;
-  if (!storage) {
-    // the agent is enabled but no storage was named: the composition
-    // root must say where runs live — there is no in-process default.
-    throw new Error(
-      "composeAgentService: agentStore is required when the agent is enabled",
-    );
-  }
+  const storage = resolveAgentStorage(options);
 
   return createAgentService({
     tools,

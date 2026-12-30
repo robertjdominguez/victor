@@ -11,6 +11,7 @@ import {
   createAgentJsonStorage,
   createNotesMemoryStorage,
 } from "@victor/storage";
+import { resolveAgentStorage } from "../services/agent.ts";
 import { createAgentRoutes, buildNotesTools } from "../http/agent-routes.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -210,5 +211,33 @@ describe("POST /agent/stream (SSE)", () => {
       new URL("http://t/agent/stream"),
     );
     expect(res.status).toBe(405);
+  });
+});
+
+/* The seam both faces use to pick the agent's adapter from the shared
+options. When the options name a postgres store, the seam returns a
+postgres adapter — identifiable by the lifecycle the postgres adapter
+offers and the json adapter does not. This proves the wiring without
+needing a live database; the persistence is already proven by the
+adapter's own contract test. */
+describe("resolveAgentStorage", () => {
+  test("a postgres store resolves to a postgres adapter (has a close)", () => {
+    const storage = resolveAgentStorage({
+      store: "postgres",
+      databaseUrl: "postgres://u:p@localhost:5432/db",
+    });
+    // the json adapter has no close: the postgres one does.
+    expect((storage as { close?: unknown }).close).toBeTypeOf("function");
+  });
+
+  test("an explicit agentStore option wins over the shared store choice", () => {
+    const dir = mkdtempSync(join(tmpdir(), "seam-json-"));
+    const json = createAgentJsonStorage(dir);
+    const storage = resolveAgentStorage({
+      store: "postgres",
+      databaseUrl: "postgres://u:p@localhost:5432/db",
+      agentStore: json,
+    });
+    expect(storage).toBe(json);
   });
 });

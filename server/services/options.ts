@@ -17,6 +17,13 @@ export interface ComposeOptions {
   store?: "json" | "memory" | "postgres";
   /** the Postgres connection URL; wins over NOTES_DATABASE_URL */
   databaseUrl?: string;
+  /**
+   * the storage adapter serving the agent runs. When the face composes
+   * this, it uses it; when it does not, the face picks one (json on
+   * disk) and the domain is served by the one the caller chose. This
+   * keeps the adapter a composition root's binding, not a face's.
+   */
+  agentStore?: import("@victor/agent").AgentStorage;
 }
 
 /**
