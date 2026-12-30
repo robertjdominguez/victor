@@ -8,6 +8,7 @@ import {
   composeOptionsFromEnv,
   type ComposeOptions,
 } from "./services/index.ts";
+import { resolveAgentStorage } from "./services/agent.ts";
 import { registerNotesTools } from "./mcp/notes.ts";
 import { registerAgentTools } from "./mcp/agent.ts";
 
@@ -139,6 +140,13 @@ export interface McpComposeOptions extends ComposeOptions {
    * are exposed — the face is still a valid MCP server.
    */
   agentModel?: import("@victor/agent").ModelClient;
+  /**
+   * the storage port for the agent domain. When the model is present
+   * the runner needs a home for its runs; the caller chooses which
+   * (memory, json on disk, postgres, ...). A fresh in-memory store is
+   * the default, so a face composed without this stays single-process.
+   */
+  agentStore?: import("@victor/agent").AgentStorage;
 }
 
 /**
@@ -155,7 +163,8 @@ export function createMcpServer(options: McpComposeOptions = {}): Server {
   registerNotesTools(toolset, notesService);
 
   if (options.agentModel) {
-    registerAgentTools(toolset, notesService, options.agentModel);
+    const storage = resolveAgentStorage(options);
+    registerAgentTools(toolset, notesService, options.agentModel, storage);
   }
 
   return bindToolset(toolset, { log: options.log });

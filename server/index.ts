@@ -51,7 +51,14 @@ export function createServer(options: ServerOptions = {}): string {
 
   const log = (error: unknown) => console.error(error);
 
-  const agentService = composeAgentService(notesService, options);
+  const agentService = composeAgentService(notesService, {
+    ...options,
+    // when no adapter was named, the face resolves one: postgres when
+    // the shared store is postgres (so a process that named a database
+    // lands its agent runs alongside its notes runs there), json on
+    // disk otherwise. A face may always name one explicitly to choose.
+    agentModel: options.agentModel ?? process.env.AGENT_MODEL,
+  });
   const routes: HttpRoutes[] = [
     createNotesRoutes({
       service: notesService,

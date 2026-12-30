@@ -1,5 +1,6 @@
 import { test, expect } from "bun:test";
 import { Note, NoteStorage, createNote } from "@victor/notes";
+import { AgentStepSchema, type AgentStorage } from "@victor/agent";
 
 let seq = 0;
 export function aValidNote(overrides: { id?: string; at?: string } = {}): Note {
@@ -169,6 +170,97 @@ export function notesSearchContractSuite(make: () => NoteStorage) {
     await aNote("blank000001", "2026-12-24", "A note", "a body.")(storage);
     expect(await storage.search("")).toEqual([]);
     expect(await storage.search("   ")).toEqual([]);
+  });
+}
+
+/**
+ * The agent storage contract. Same promise, another domain: any
+ * implementation of AgentStorage must pass this suite unmodified.
+ * Swappability is proven here, not claimed in the docs.
+ *
+ * A run is keyed by its runId (the harness's identity for it); the
+ * payload is the AgentRun shape the schema owns — no id inside it.
+ */
+let runSeq = 0;
+function aValidRun(overrides: { startedAt?: string } = {}): {
+  runId: string;
+  run: unknown;
+} {
+  const runId = `11111111-2222-4333-8444-${String(runSeq++).padStart(12, "0")}`;
+  const startedAt = overrides.startedAt ?? "2026-12-26T12:00:00.000Z";
+  const run = {
+    goal: `a goal ${runId.slice(-4)}`,
+    status: "completed",
+    steps: [
+      AgentStepSchema.parse({
+        kind: "answer",
+        summary: "done",
+      }),
+    ],
+    answer: "done",
+    startedAt,
+    finishedAt: startedAt,
+  };
+  return { runId, run };
+}
+
+export function agentStorageContractSuite(make: () => AgentStorage) {
+  test("agent storage: get of an unknown id is null", async () => {
+    expect(await make().get("00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+
+  test("agent storage: append then get round-trips the run", async () => {
+    const storage = make();
+    const { runId, run } = aValidRun();
+    await storage.append(runId, run);
+    expect(await storage.get(runId)).toEqual(run);
+  });
+
+  test("agent storage: two distinct runs coexist under their runIds", async () => {
+    const storage = make();
+    const first = aValidRun({ startedAt: "2026-12-25T00:00:00.000Z" });
+    const second = aValidRun({ startedAt: "2026-12-26T00:00:00.000Z" });
+    await storage.append(first.runId, first.run);
+    await storage.append(second.runId, second.run);
+    expect(await storage.get(first.runId)).toEqual(first.run);
+    expect(await storage.get(second.runId)).toEqual(second.run);
+  });
+
+  test("agent storage: a run that violates the contract is refused", async () => {
+    await expect(
+      make().append("22222222-3333-4444-8555-666666666666", {
+        goal: "a goal",
+        status: "not-a-status",
+        steps: [],
+        startedAt: "2026-12-26T12:00:00.000Z",
+        finishedAt: "2026-12-26T12:00:00.000Z",
+      }),
+    ).rejects.toThrow();
+  });
+
+  test("agent storage: prune keeps the newest runs", async () => {
+    const storage = make();
+    const runs = [
+      aValidRun({ startedAt: "2026-12-24T00:00:00.000Z" }),
+      aValidRun({ startedAt: "2026-12-25T00:00:00.000Z" }),
+      aValidRun({ startedAt: "2026-12-26T00:00:00.000Z" }),
+    ];
+    for (const { runId, run } of runs) {
+      await storage.append(runId, run);
+    }
+    await storage.prune(2);
+    expect(await storage.get(runs[0].runId)).toBeNull();
+    for (let i = 1; i < runs.length; i++) {
+      expect(await storage.get(runs[i].runId)).not.toBeNull();
+    }
+  });
+
+  test("agent storage: prune below the count is a no-op", async () => {
+    const storage = make();
+    const { runId, run } = aValidRun();
+    await storage.append(runId, run);
+    await storage.prune(10);
+    expect(await storage.get(runId)).toEqual(run);
   });
 }
 
