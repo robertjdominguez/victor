@@ -70,8 +70,13 @@ export class NetworkError extends Error {
   }
 }
 
+// The server render may need a different address than the browser: in
+// compose, API_URL is the api on the internal network. Unset, both use
+// the public one.
 const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"
+  (typeof window === "undefined" ? process.env.API_URL : undefined) ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:3000"
 ).replace(/\/+$/, "");
 
 /**

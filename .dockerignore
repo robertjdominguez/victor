@@ -4,3 +4,19 @@
 .git
 .env
 /notes
+
+# Dependencies are installed inside the image (oven/bun / bun:1.3.14) so the
+# host's 1.1GB node_modules must not ride into the build context — it bloats
+# the layer and makes `bun install --frozen-lockfile` fight a pre-existing
+# tree. Both the server and web services copy from the repo root, so this one
+# root file governs both.
+node_modules
+
+# The web ui's build output and generated env types (recreated by `next build`).
+.next
+next-env.d.ts
+*.tsbuildinfo
+
+# Playwright/e2e artifacts (the ui's test-harness output), if present.
+test-results/
+playwright-report/
