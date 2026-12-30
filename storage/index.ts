@@ -3,5 +3,6 @@
 export * from "./memory/notes.ts";
 export * from "./memory/agent.ts";
 export * from "./json/notes.ts";
+export * from "./json/agent.ts";
 export * from "./postgres/notes.ts";
 export * from "./model/ollama.ts";
